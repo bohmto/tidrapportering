@@ -566,7 +566,7 @@
 
         <div class="form-group">
           <label for="time-project">Projekt</label>
-          <input type="text" id="time-project" placeholder="t.ex. Chaufför Ica">
+          <input type="text" id="time-project" placeholder="t.ex. Projektnamn">
         </div>
 
         <div class="form-group">
@@ -765,7 +765,7 @@
       <form id="client-info-form" onsubmit="saveClientInfo(event)">
         <div class="form-group">
           <label for="client-name">Användarens Namn</label>
-          <input type="text" id="client-name" placeholder="t.ex. T Nyström Böhm">
+          <input type="text" id="client-name" placeholder="Ditt namn">
         </div>
         <div class="form-row">
           <div class="form-group">
@@ -909,7 +909,7 @@
 
       <div class="form-group">
         <label for="shift-project">Projekt</label>
-        <input type="text" id="shift-project" placeholder="t.ex. Chaufför Ica">
+        <input type="text" id="shift-project" placeholder="t.ex. Projektnamn">
       </div>
 
       <div class="form-group">
@@ -1090,7 +1090,7 @@
 
       <div class="form-group" style="margin-top: 12px;">
         <label for="modal-sched-note">Anteckning / Kund / Uppdrag</label>
-        <textarea id="modal-sched-note" rows="2" placeholder="t.ex. Ica Hem till Dig - Servicearbete..."></textarea>
+        <textarea id="modal-sched-note" rows="2" placeholder="t.ex. kund - servicearbete..."></textarea>
       </div>
 
       <div class="modal-actions" style="justify-content: space-between;">
@@ -1115,7 +1115,7 @@
 
       <div class="form-group">
         <label for="field-name">Kundnamn *</label>
-        <input type="text" id="field-name" placeholder="t.ex. Ica Hem till Dig" required>
+        <input type="text" id="field-name" placeholder="t.ex. Företagets namn" required>
       </div>
 
       <div class="form-group">
@@ -1344,33 +1344,9 @@
       'client': 'Användare'
     };
 
-    const DEFAULT_CUSTOMERS = [
-      {
-        id: 'k_1',
-        name: 'Ica Hem till Dig',
-        hourly_rate: 481,
-        night_work_exempt: false,
-        ob_enabled: true,
-        ob_start_time: '18:00',
-        ob_end_time: '06:00',
-        ob_rate_type: 'multiplier',
-        ob_rate_value: 1.5,
-        ob_weekend_enabled: true,
-        ob_weekend_allday: true,
-        ob_weekend_friday_start: '21:00',
-        ob_weekend_sunday_end: '24:00',
-        ob_weekend_start_time: '00:00',
-        ob_weekend_end_time: '23:59',
-        ob_weekend_rate_type: 'multiplier',
-        ob_weekend_rate_value: 2.0,
-        ot_enabled: true,
-        ot_monthly_cap: 160,
-        ot_rate_type: 'multiplier',
-        ot_simple_value: 1.5,
-        ot_qual_value: 2.0,
-        notes: 'Chaufför Ica - Standardavtal'
-      }
-    ];
+  // Appen startar tom: inga exempelkunder skapas. Användaren lägger upp sina
+    // egna kunder under fliken Kunder.
+    const DEFAULT_CUSTOMERS = [];
 
     let timerInterval = null;
     let alarmStateMap = {};
@@ -1487,10 +1463,16 @@
 
     function getAllProfiles() {
       const stored = localStorage.getItem('app_user_profiles_list');
-      if (stored) return JSON.parse(stored);
-      return [
-        { id: 'default_user', name: 'T Nyström Böhm' }
-      ];
+      if (stored) {
+        try {
+          const list = JSON.parse(stored);
+          if (Array.isArray(list) && list.length > 0) return list;
+        } catch (e) { /* faller igenom och skapar en tom profil nedan */ }
+      }
+      // Första starten: en namnlös profil som användaren själv döper.
+      const first = [{ id: 'default_user', name: 'Min profil' }];
+      localStorage.setItem('app_user_profiles_list', JSON.stringify(first));
+      return first;
     }
 
     function saveAllProfiles(profiles) {
@@ -1853,7 +1835,7 @@
 
     function getClientInfo() {
       const stored = localStorage.getItem(getStorageKey('app_client_info_v5'));
-      return stored ? JSON.parse(stored) : { name: 'T Nyström Böhm', email: '', phone: '', address: '' };
+      return stored ? JSON.parse(stored) : { name: '', email: '', phone: '', address: '' };
     }
 
     function saveClientInfo(e) {
@@ -2477,11 +2459,13 @@
 
     function getCustomers() {
       const stored = localStorage.getItem(getStorageKey('app_customers_v5'));
-      if (!stored) {
-        saveCustomers(DEFAULT_CUSTOMERS);
+      if (!stored) return DEFAULT_CUSTOMERS;
+      try {
+        const list = JSON.parse(stored);
+        return Array.isArray(list) ? list : DEFAULT_CUSTOMERS;
+      } catch (e) {
         return DEFAULT_CUSTOMERS;
       }
-      return JSON.parse(stored);
     }
 
     function saveCustomers(data) {
@@ -4252,7 +4236,7 @@
       const startTime = entry.startTime || "00:00";
       const endTime = entry.endTime || "00:00";
       const baseRate = customer ? safeNum(customer.hourly_rate) : 0;
-      const custName = customer ? customer.name : "Ica Hem till Dig";
+      const custName = customer ? customer.name : "Okänd kund";
       const proj = entry.project || "";
       const desc = entry.desc || "";
       const totalBreakMins = parseInt(entry.breakMin, 10) || 0;
@@ -4555,7 +4539,7 @@
       if (filtered.length === 0) { alert('Inga pass att exportera.'); return; }
 
       const client = getClientInfo();
-      const clientName = client.name || 'T Nyström Böhm';
+      const clientName = client.name || 'tidrapport';
 
       const minDate = filtered[0].date;
       const maxDate = filtered[filtered.length - 1].date;
@@ -4733,7 +4717,7 @@
       if (filtered.length === 0) { alert('Inga pass att exportera.'); return; }
 
       const client = getClientInfo();
-      const clientName = client.name || 'T Nyström Böhm';
+      const clientName = client.name || 'tidrapport';
 
       const allSplitRows = buildReportRowsWithOvertime(filtered, getTimeEntries(), customers);
 
@@ -4836,6 +4820,16 @@
       const customers = getCustomers();
       const container = document.getElementById('customer-list');
       container.innerHTML = '';
+
+      if (customers.length === 0) {
+        container.innerHTML =
+          '<div class="card" style="text-align:center; color:var(--text-muted); padding:24px 16px;">' +
+            '<div style="font-size:15px; font-weight:600; margin-bottom:4px;">Inga kunder ännu</div>' +
+            '<div style="font-size:13px;">Tryck på <strong>+ Ny kund</strong> för att lägga upp din första kund.</div>' +
+          '</div>';
+        return;
+      }
+
       customers.forEach(c => {
         const card = document.createElement('div');
         card.className = 'card';
