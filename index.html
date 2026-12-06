@@ -224,7 +224,7 @@
     .btn-warning { background: var(--warning); color: white; }
     .btn-secondary { background: #e2e8f0; color: var(--text); }
     .btn-danger { background: #fee2e2; color: var(--danger); }
-    .btn-sm { padding: 6px 12px; font-size: 13px; flex: initial; }
+    .btn-sm { padding: 6px 12px; font-size: 13px; flex: initial; white-space: nowrap; }
 
     .ob-settings-box {
       background: #f1f5f9;
@@ -241,6 +241,87 @@
       margin-bottom: 8px;
       border-bottom: 1px dashed var(--border);
       padding-bottom: 4px;
+    }
+
+    /* UTLÄGG & MILERSÄTTNING */
+    .expense-type-toggle {
+      display: flex;
+      gap: 6px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+    }
+    .expense-type-toggle button {
+      flex: 1;
+      padding: 9px 8px;
+      border: none;
+      background: transparent;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+    }
+    .expense-type-toggle button.active {
+      background: #fff;
+      color: var(--primary);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+    }
+    .expense-summary-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .expense-summary-cell {
+      background: #1e293b;
+      border-radius: 10px;
+      padding: 10px 8px;
+      text-align: center;
+      color: #f8fafc;
+    }
+    .expense-summary-cell .amount { font-size: 16px; font-weight: 800; display: block; }
+    .expense-summary-cell .label { font-size: 10px; color: #94a3b8; text-transform: uppercase; letter-spacing: .4px; }
+    .expense-row-total { font-size: 15px; font-weight: 800; color: var(--text); white-space: nowrap; }
+    .expense-kind-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 10px;
+      text-transform: uppercase;
+      letter-spacing: .3px;
+      vertical-align: middle;
+    }
+    .expense-kind-badge.kind-expense { background: #fee2e2; color: #991b1b; }
+    .expense-row-title { font-size: 15px; font-weight: 700; margin-top: 6px; overflow-wrap: anywhere; }
+    .expense-row-actions {
+      display: flex; align-items: center; justify-content: flex-end;
+      gap: 6px; margin-top: 8px; flex-wrap: wrap;
+    }
+    .expense-kind-badge.kind-mileage { background: #dbeafe; color: #1e40af; }
+    .receipt-thumb {
+      width: 46px;
+      height: 46px;
+      object-fit: cover;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      cursor: zoom-in;
+      background: #fff;
+    }
+    .expense-month-head {
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: .6px;
+      color: var(--text-muted);
+      margin: 18px 4px 8px;
+    }
+    #receipt-modal img {
+      width: 100%;
+      border-radius: 12px;
+      display: block;
     }
 
     /* BOTTENNAVIGERING */
@@ -265,7 +346,7 @@
       color: var(--text-muted);
       font-size: 12px;
       font-weight: 600;
-      width: 33.33%;
+      width: 25%;
       height: 100%;
       border: none;
       background: none;
@@ -786,6 +867,179 @@
 
   </div>
 
+  <!-- FLIK 4: UTLÄGG & MILERSÄTTNING -->
+  <div id="tab-expenses" class="tab-view">
+    <div class="header">
+      <h1>Utlägg & Milersättning</h1>
+      <button class="btn btn-primary btn-sm" onclick="openExpenseModal()">+ Nytt utlägg</button>
+    </div>
+
+    <div class="card" style="background:#f1f5f9; border:1px solid var(--border); padding:12px 14px;">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-end;">
+        <div style="flex:1 1 130px; min-width:0;">
+          <label for="expense-filter-customer" style="font-size:12px; margin-bottom:4px;">Kund</label>
+          <select id="expense-filter-customer" onchange="renderExpenseList()" style="padding:8px; font-size:14px; width:100%; box-sizing:border-box;"></select>
+        </div>
+        <div style="flex:1 1 130px; min-width:0;">
+          <label for="expense-filter-month" style="font-size:12px; margin-bottom:4px;">Månad</label>
+          <input type="month" id="expense-filter-month" onchange="renderExpenseList()" style="padding:7px; font-size:14px; width:100%; box-sizing:border-box;">
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" style="flex:0 0 auto;" onclick="clearExpenseFilters()">Rensa</button>
+      </div>
+      <div id="expense-summary"></div>
+    </div>
+
+    <div id="expense-list" style="margin-top:16px;"></div>
+  </div>
+
+  <!-- MODAL: GRANSKA PASS FÖRE SPARANDE -->
+  <dialog id="shift-review-modal">
+    <form id="shift-review-form" onsubmit="event.preventDefault(); confirmShiftReview();">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+        <h3 style="margin:0;">Granska passet</h3>
+      </div>
+      <p style="font-size:12px; color:var(--text-muted); margin:0 0 14px;">
+        Justera innan det sparas. Inget sparas förrän du trycker Spara pass.
+      </p>
+
+      <div class="form-group">
+        <label for="shift-customer">Kund *</label>
+        <select id="shift-customer"></select>
+      </div>
+
+      <div class="form-group">
+        <label for="shift-project">Projekt</label>
+        <input type="text" id="shift-project" placeholder="t.ex. Chaufför Ica">
+      </div>
+
+      <div class="form-group">
+        <label for="shift-date">Datum *</label>
+        <input type="date" id="shift-date">
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="shift-start">Starttid</label>
+          <input type="time" id="shift-start" onchange="recalcShiftDialog()">
+        </div>
+        <div class="form-group">
+          <label for="shift-end">Sluttid</label>
+          <input type="time" id="shift-end" onchange="recalcShiftDialog()">
+        </div>
+      </div>
+
+      <div class="form-group" style="background:#f8fafc; padding:12px; border-radius:8px; border:1px solid var(--border);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+          <label style="margin:0; font-size:14px;">☕ Rasttider</label>
+          <button type="button" id="shift-add-break" class="btn btn-secondary btn-sm" onclick="addShiftBreakRow('', '')">+ Lägg till rast</button>
+        </div>
+        <div id="shift-breaks"></div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:6px;">
+          Total rast: <span id="shift-break-total">0</span> min
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="shift-hours">Arbetad tid exkl. rast (h) *</label>
+        <input type="number" id="shift-hours" step="0.01" min="0">
+      </div>
+
+      <div class="form-group">
+        <label for="shift-desc">Beskrivning / Moment / Ordernummer</label>
+        <input type="text" id="shift-desc">
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" onclick="cancelShiftReview()">Avbryt</button>
+        <button type="submit" class="btn btn-success" style="flex:2;">Spara pass</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: UTLÄGG / MILERSÄTTNING -->
+  <dialog id="expense-modal">
+    <form id="expense-form" onsubmit="saveExpenseFromModal(event)">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+        <h3 id="expense-modal-title" style="margin:0;">Nytt utlägg</h3>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="closeExpenseModal()">✕</button>
+      </div>
+
+      <input type="hidden" id="expense-id" value="">
+      <input type="hidden" id="expense-kind" value="expense">
+
+      <div class="expense-type-toggle">
+        <button type="button" id="expense-type-btn-expense" class="active" onclick="setExpenseKind('expense')">💳 Utlägg</button>
+        <button type="button" id="expense-type-btn-mileage" onclick="setExpenseKind('mileage')">🚗 Milersättning</button>
+      </div>
+
+      <div class="form-group">
+        <label for="expense-customer">Kund</label>
+        <select id="expense-customer"></select>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="expense-date">Datum *</label>
+          <input type="date" id="expense-date" required>
+        </div>
+        <div class="form-group">
+          <label id="expense-label-amount" for="expense-amount">Belopp (kr) *</label>
+          <input type="number" id="expense-amount" step="0.01" min="0" placeholder="0,00" oninput="markExpenseAmountEdited()">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="expense-desc" id="expense-label-desc">Beskrivning</label>
+        <input type="text" id="expense-desc" placeholder="t.ex. parkering, broavgift, inköp">
+      </div>
+
+      <!-- Endast för utlägg -->
+      <div id="expense-receipt-group" class="form-group">
+        <label for="expense-receipt-file">Kvitto (foto, valfritt)</label>
+        <input type="file" id="expense-receipt-file" class="hidden-input" accept="image/*" onchange="onReceiptChosen(event)">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('expense-receipt-file').click()">📷 Lägg till kvitto</button>
+          <img id="expense-receipt-preview" class="receipt-thumb" style="display:none;" alt="Kvitto">
+          <button type="button" id="expense-receipt-remove" class="btn btn-danger btn-sm" style="display:none;" onclick="removeReceipt()">Ta bort kvitto</button>
+        </div>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">Bilden sparas krympt i appen och följer med i backupen.</div>
+      </div>
+
+      <!-- Endast för milersättning -->
+      <div id="expense-mileage-group" style="display:none;">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="expense-distance">Antal km *</label>
+            <input type="number" id="expense-distance" step="0.1" min="0" placeholder="t.ex. 12.5" oninput="computeMileageAmount()">
+          </div>
+          <div class="form-group">
+            <label for="expense-km-rate">Ersättning per km (kr)</label>
+            <input type="number" id="expense-km-rate" step="0.01" min="0" value="25" oninput="computeMileageAmount()">
+          </div>
+        </div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:-6px; margin-bottom:10px;">
+          Beloppet räknas ut automatiskt som km × kr/km när du fyller i km.
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-danger btn-sm" id="expense-delete-btn" onclick="deleteCurrentExpense()" style="display:none;">Ta bort</button>
+        <div style="flex:1;"></div>
+        <button type="button" class="btn btn-secondary" onclick="closeExpenseModal()">Avbryt</button>
+        <button type="submit" class="btn btn-primary" style="width:auto;">Spara</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL: KVITTO I STOR VY -->
+  <dialog id="receipt-modal">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="margin:0;">Kvitto</h3>
+      <button type="button" class="btn btn-secondary btn-sm" onclick="document.getElementById('receipt-modal').close()">✕</button>
+    </div>
+    <img id="receipt-modal-img" alt="Kvitto">
+  </dialog>
+
   <!-- MODAL: EDITA SCHEMA-DAG -->
   <dialog id="schedule-day-modal">
     <form id="schedule-day-form" onsubmit="saveScheduleDayModal(event)">
@@ -1040,6 +1294,10 @@
       <span class="nav-icon">👥</span>
       <span>Kunder</span>
     </button>
+    <button class="nav-item" id="nav-expenses" onclick="switchTab('expenses')">
+      <span class="nav-icon">🧾</span>
+      <span>Utlägg</span>
+    </button>
     <button class="nav-item" id="nav-client" onclick="switchTab('client')">
       <span class="nav-icon">👤</span>
       <span>Användare</span>
@@ -1082,6 +1340,7 @@
     const TAB_NAMES = {
       'time': 'Tid',
       'customers': 'Kunder',
+      'expenses': 'Utlägg',
       'client': 'Användare'
     };
 
@@ -1117,7 +1376,7 @@
     let alarmStateMap = {};
     let currentCalDate = new Date();
 
-    const tabsList = ['time', 'customers', 'client'];
+    const tabsList = ['time', 'customers', 'expenses', 'client'];
     let touchStartX = 0;
     let touchEndX = 0;
 
@@ -1262,6 +1521,7 @@
       updateTimerUI();
       migrateOldEntries();
       renderAutoBackupList();
+      renderExpenseList();
     }
 
     function promptNewUserProfile() {
@@ -1302,6 +1562,7 @@
       localStorage.removeItem(getStorageKey('app_time_entries_v5'));
       localStorage.removeItem(getStorageKey('app_schedule_info_v5'));
       localStorage.removeItem(getStorageKey('app_active_shift_v5'));
+      localStorage.removeItem(getStorageKey('app_expenses_v1'));
 
       profiles = profiles.filter(p => p.id !== activeProfileId);
       saveAllProfiles(profiles);
@@ -1529,11 +1790,12 @@
 
     async function triggerManualSync() {
       const backupObj = {
-        version: "5.20",
+        version: "5.21",
         profileId: activeProfileId,
         exportDate: new Date().toISOString(),
         customers: getCustomers(),
         entries: getTimeEntries(),
+        expenses: getExpenses(),
         client: getClientInfo(),
         schedule: getScheduleInfo()
       };
@@ -1542,11 +1804,12 @@
 
     async function selectAndroidBackupFolder() {
       const backupObj = {
-        version: "5.20",
+        version: "5.21",
         profileId: activeProfileId,
         exportDate: new Date().toISOString(),
         customers: getCustomers(),
         entries: getTimeEntries(),
+        expenses: getExpenses(),
         client: getClientInfo(),
         schedule: getScheduleInfo()
       };
@@ -2241,16 +2504,301 @@
       scheduleAutoBackup('Pass sparat');
     }
 
+
+    /* ==================== UTLÄGG & MILERSÄTTNING ==================== */
+    const EXPENSE_KEY = 'app_expenses_v1';
+    let expenseDraftReceipt = '';
+    let expenseAmountTouched = false;
+
+    function getExpenses() {
+      const raw = localStorage.getItem(getStorageKey(EXPENSE_KEY));
+      if (!raw) return [];
+      try { return JSON.parse(raw) || []; } catch (e) { return []; }
+    }
+
+    function saveExpenses(list) {
+      localStorage.setItem(getStorageKey(EXPENSE_KEY), JSON.stringify(list));
+      renderExpenseList();
+      scheduleAutoBackup('Utlägg sparat');
+    }
+
+    function formatKr(value) {
+      return Number(value || 0).toLocaleString('sv-SE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function expenseTotal(e) {
+      return Number(e.amount || 0);
+    }
+
+    function setExpenseKind(kind) {
+      document.getElementById('expense-kind').value = kind;
+      document.getElementById('expense-type-btn-expense').classList.toggle('active', kind === 'expense');
+      document.getElementById('expense-type-btn-mileage').classList.toggle('active', kind === 'mileage');
+      document.getElementById('expense-receipt-group').style.display = kind === 'expense' ? 'block' : 'none';
+      document.getElementById('expense-mileage-group').style.display = kind === 'mileage' ? 'block' : 'none';
+      document.getElementById('expense-label-desc').innerText = kind === 'mileage' ? 'Beskrivning / resa' : 'Beskrivning';
+      document.getElementById('expense-label-amount').innerText = kind === 'mileage' ? 'Belopp (kr), räknas ut' : 'Belopp (kr) *';
+      if (kind === 'mileage') computeMileageAmount();
+    }
+
+    function markExpenseAmountEdited() {
+      // Användaren har skrivit ett eget belopp; rör det inte.
+      expenseAmountTouched = true;
+    }
+
+    function computeMileageAmount() {
+      const km = parseFloat(document.getElementById('expense-distance').value) || 0;
+      const rate = parseFloat(document.getElementById('expense-km-rate').value) || 0;
+      if (km > 0 && rate > 0 && !expenseAmountTouched) {
+        document.getElementById('expense-amount').value = (km * rate).toFixed(2);
+      }
+    }
+
+    function openExpenseModal(id) {
+      document.getElementById('expense-form').reset();
+      expenseDraftReceipt = '';
+      expenseAmountTouched = false;
+      const today = new Date().toISOString().slice(0, 10);
+      const btnDel = document.getElementById('expense-delete-btn');
+
+      if (id) {
+        const e = getExpenses().find(x => x.id === id);
+        if (!e) return;
+        document.getElementById('expense-modal-title').innerText = 'Redigera';
+        document.getElementById('expense-id').value = e.id;
+        setExpenseKind(e.kind === 'mileage' ? 'mileage' : 'expense');
+        document.getElementById('expense-customer').value = e.customerId || '';
+        document.getElementById('expense-date').value = e.date || today;
+        document.getElementById('expense-amount').value = e.amount || '';
+        document.getElementById('expense-desc').value = e.desc || '';
+        document.getElementById('expense-distance').value = e.km || '';
+        document.getElementById('expense-km-rate').value = e.kmRate || 25;
+        expenseDraftReceipt = e.receipt || '';
+        btnDel.style.display = 'inline-flex';
+      } else {
+        document.getElementById('expense-modal-title').innerText = 'Nytt utlägg';
+        document.getElementById('expense-id').value = '';
+        setExpenseKind('expense');
+        const f = document.getElementById('expense-filter-customer').value;
+        document.getElementById('expense-customer').value = f !== 'all' ? f : '';
+        document.getElementById('expense-date').value = today;
+        document.getElementById('expense-km-rate').value = 25;
+        btnDel.style.display = 'none';
+      }
+
+      updateReceiptPreview();
+      document.getElementById('expense-modal').showModal();
+    }
+
+    function closeExpenseModal() {
+      document.getElementById('expense-modal').close();
+    }
+
+    function saveExpenseFromModal(event) {
+      event.preventDefault();
+      const kind = document.getElementById('expense-kind').value;
+      const id = document.getElementById('expense-id').value || 'exp_' + Date.now();
+      const km = parseFloat(document.getElementById('expense-distance').value) || 0;
+      const kmRate = parseFloat(document.getElementById('expense-km-rate').value) || 0;
+      let amount = parseFloat(document.getElementById('expense-amount').value) || 0;
+
+      // Milersättning räknas alltid om från km × kr/km, så beloppet aldrig kan bli fel.
+      if (kind === 'mileage' && km > 0 && kmRate > 0) {
+        amount = Number((km * kmRate).toFixed(2));
+      }
+
+      if (!amount || amount <= 0) {
+        alert(kind === 'mileage' ? 'Fyll i antal km och ersättning per km.' : 'Ange ett belopp större än 0.');
+        return;
+      }
+
+      const item = {
+        id: id,
+        kind: kind,
+        customerId: document.getElementById('expense-customer').value || '',
+        date: document.getElementById('expense-date').value,
+        amount: Number(amount.toFixed(2)),
+        desc: document.getElementById('expense-desc').value.trim(),
+        km: kind === 'mileage' ? (parseFloat(document.getElementById('expense-distance').value) || 0) : 0,
+        kmRate: kind === 'mileage' ? (parseFloat(document.getElementById('expense-km-rate').value) || 0) : 0,
+        receipt: kind === 'expense' ? expenseDraftReceipt : '',
+        createdAt: Date.now()
+      };
+
+      const list = getExpenses();
+      const i = list.findIndex(x => x.id === id);
+      if (i >= 0) list[i] = Object.assign({}, list[i], item);
+      else list.push(item);
+
+      saveExpenses(list);
+      closeExpenseModal();
+    }
+
+    function deleteCurrentExpense() {
+      const id = document.getElementById('expense-id').value;
+      if (!id) return;
+      if (!confirm('Ta bort detta utlägg?')) return;
+      saveExpenses(getExpenses().filter(x => x.id !== id));
+      closeExpenseModal();
+    }
+
+    function deleteExpense(id) {
+      if (!confirm('Ta bort detta utlägg?')) return;
+      saveExpenses(getExpenses().filter(x => x.id !== id));
+    }
+
+    function onReceiptChosen(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function () {
+        const img = new Image();
+        img.onload = function () {
+          const maxSide = 1000;
+          const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          expenseDraftReceipt = canvas.toDataURL('image/jpeg', 0.72);
+          updateReceiptPreview();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function removeReceipt() {
+      expenseDraftReceipt = '';
+      updateReceiptPreview();
+    }
+
+    function updateReceiptPreview() {
+      const img = document.getElementById('expense-receipt-preview');
+      const btn = document.getElementById('expense-receipt-remove');
+      if (!img || !btn) return;
+      if (expenseDraftReceipt) {
+        img.src = expenseDraftReceipt;
+        img.style.display = 'block';
+        btn.style.display = 'inline-flex';
+      } else {
+        img.removeAttribute('src');
+        img.style.display = 'none';
+        btn.style.display = 'none';
+      }
+    }
+
+    function openReceipt(dataUrl) {
+      document.getElementById('receipt-modal-img').src = dataUrl;
+      document.getElementById('receipt-modal').showModal();
+    }
+
+    function clearExpenseFilters() {
+      document.getElementById('expense-filter-customer').value = 'all';
+      document.getElementById('expense-filter-month').value = '';
+      renderExpenseList();
+    }
+
+    function renderExpenseList() {
+      const listEl = document.getElementById('expense-list');
+      const sumEl = document.getElementById('expense-summary');
+      const monthEl = document.getElementById('expense-filter-month');
+      if (!listEl || !sumEl) return;
+
+      const monthInput = document.getElementById('expense-filter-month');
+      if (monthInput && !monthInput.value) {
+        const now = new Date();
+        monthInput.value = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+      }
+
+      const custSel = document.getElementById('expense-filter-customer');
+      const custFilter = custSel && custSel.value ? custSel.value : 'all';
+
+      const customers = getCustomers();
+      const monthFilter = monthEl ? monthEl.value : '';
+
+      const all = getExpenses().slice().sort(function (a, b) {
+        return (b.date || '').localeCompare(a.date || '');
+      });
+      const filtered = all.filter(function (e) {
+        if (custFilter !== 'all' && e.customerId !== custFilter) return false;
+        if (monthFilter && !(e.date || '').startsWith(monthFilter)) return false;
+        return true;
+      });
+
+      const total = filtered.reduce(function (s, e) { return s + expenseTotal(e); }, 0);
+      const milOnly = filtered.filter(function (e) { return e.kind === 'mileage'; });
+      const expOnly = filtered.filter(function (e) { return e.kind !== 'mileage'; });
+      const expSum = expOnly.reduce(function (s, e) { return s + expenseTotal(e); }, 0);
+      const milSum = milOnly.reduce(function (s, e) { return s + expenseTotal(e); }, 0);
+      const kmSum = milOnly.reduce(function (s, e) { return s + (Number(e.km) || 0); }, 0);
+
+      sumEl.innerHTML = '<div class="expense-summary-grid">' +
+        '<div class="expense-summary-cell"><span class="amount">' + formatKr(expSum) + '</span><span class="label">Utlägg kr</span></div>' +
+        '<div class="expense-summary-cell"><span class="amount">' + formatKr(milSum) + '</span><span class="label">Milers. kr</span></div>' +
+        '<div class="expense-summary-cell"><span class="amount">' + formatKr(total) + '</span><span class="label">Totalt kr</span></div>' +
+        '</div>' +
+        '<div style="font-size:12px; color:var(--text-muted); margin-top:8px;">' +
+        filtered.length + ' poster' + (kmSum > 0 ? ' • ' + Number(kmSum.toFixed(1)) + ' km' : '') + '</div>';
+
+      listEl.innerHTML = '';
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div class="card" style="text-align:center; color:var(--text-muted);">Inga utlägg i den här perioden.</div>';
+        return;
+      }
+
+      let lastMonth = '';
+      filtered.forEach(function (e) {
+        const ym = (e.date || '').slice(0, 7);
+        if (ym !== lastMonth) {
+          lastMonth = ym;
+          const parts = ym.split('-');
+          const names = ['', 'Januari', 'Februari', 'Mars', 'April', 'Maj', 'Juni',
+            'Juli', 'Augusti', 'September', 'Oktober', 'November', 'December'];
+          const head = document.createElement('div');
+          head.className = 'expense-month-head';
+          head.textContent = parts[1] ? names[parseInt(parts[1], 10)] + ' ' + parts[0] : 'Utan datum';
+          listEl.appendChild(head);
+        }
+
+        const cust = customers.find(function (c) { return c.id === e.customerId; });
+        const isMile = e.kind === 'mileage';
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.style.marginBottom = '8px';
+        // Etikett och belopp på första raden, titeln på egen rad och knapparna sist —
+        // då radbryts aldrig beskrivningen på en smal telefon.
+        card.innerHTML =
+          '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">' +
+            '<span class="expense-kind-badge ' + (isMile ? 'kind-mileage' : 'kind-expense') + '">' + (isMile ? 'Mil' : 'Utlägg') + '</span>' +
+            '<span class="expense-row-total">' + formatKr(expenseTotal(e)) + ' kr</span>' +
+          '</div>' +
+          '<div class="expense-row-title">' + (e.desc ? e.desc : (isMile ? 'Resa' : 'Utlägg')) + '</div>' +
+          '<div style="font-size:12px; color:var(--text-muted); margin-top:2px;">' +
+            (e.date || '') + (cust ? ' • ' + cust.name : '') +
+            (isMile ? ' • ' + (e.km || 0) + ' km × ' + (e.kmRate || 0) + ' kr' : '') +
+          '</div>' +
+          '<div class="expense-row-actions">' +
+            (e.receipt ? '<img class="receipt-thumb" alt="Kvitto" src="' + e.receipt + '" onclick="openReceipt(this.src)">' : '') +
+            '<button class="btn btn-secondary btn-sm" aria-label="Redigera" onclick="openExpenseModal(\'' + e.id + '\')">Ändra</button>' +
+            '<button class="btn btn-danger btn-sm" aria-label="Ta bort" onclick="deleteExpense(\'' + e.id + '\')">Ta bort</button>' +
+          '</div>';
+        listEl.appendChild(card);
+      });
+    }
+
     const AUTO_BACKUP_MAX = 30;
     let autoBackupTimer = null;
 
     function buildBackupObject() {
       return {
-        version: "5.20",
+        version: "5.21",
         profileId: activeProfileId,
         exportDate: new Date().toISOString(),
         customers: getCustomers(),
         entries: getTimeEntries(),
+        expenses: getExpenses(),
         client: getClientInfo(),
         schedule: getScheduleInfo()
       };
@@ -2385,6 +2933,9 @@
         localStorage.setItem(getStorageKey('app_client_info_v5'), JSON.stringify(data.client));
         loadClientInfoUI();
       }
+      if (data.expenses) {
+        saveExpenses(data.expenses);
+      }
       if (data.schedule) {
         localStorage.setItem(getStorageKey('app_schedule_info_v5'), JSON.stringify(data.schedule));
         loadScheduleInfoUI();
@@ -2504,24 +3055,34 @@
       const timeSel = document.getElementById('time-customer');
       const exportSel = document.getElementById('export-customer-select');
       const filterSel = document.getElementById('filter-customer-select');
+      const exFilterSel = document.getElementById('expense-filter-customer');
+      const exModalSel = document.getElementById('expense-customer');
 
       const currentFilterVal = filterSel ? filterSel.value : 'all';
+      const currentExFilter = exFilterSel ? exFilterSel.value : 'all';
+      const currentExModal = exModalSel ? exModalSel.value : '';
 
       liveSel.innerHTML = '<option value="">Välj kund för stämpling...</option>';
       timeSel.innerHTML = '<option value="">Välj kund...</option>';
       exportSel.innerHTML = '<option value="all">Alla kunder</option>';
       if (filterSel) filterSel.innerHTML = '<option value="all">Alla kunder</option>';
+      if (exFilterSel) exFilterSel.innerHTML = '<option value="all">Alla kunder</option>';
+      if (exModalSel) exModalSel.innerHTML = '<option value="">Ingen kund</option>';
 
       customers.forEach(c => {
         liveSel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
         timeSel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
         exportSel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
         if (filterSel) filterSel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+        if (exFilterSel) exFilterSel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+        if (exModalSel) exModalSel.innerHTML += `<option value="${c.id}">${c.name}</option>`;
       });
 
       if (filterSel) {
         filterSel.value = currentFilterVal;
       }
+      if (exFilterSel && currentExFilter) exFilterSel.value = currentExFilter;
+      if (exModalSel && currentExModal) exModalSel.value = currentExModal;
     }
 
     async function startShift() {
@@ -2584,55 +3145,211 @@
       setActiveShift(shift);
     }
 
+    /** Stoppknappen ska inte tappa ett pågående pass om granskningen råkar stängas. */
+    window.addEventListener('beforeunload', function (e) {
+      if (pendingShiftReview && getActiveShift()) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+
+    /** Kort bekräftelse längst ned, i appens egen stil. */
+    let toastTimer = null;
+    function showToast(message, kind) {
+      let el = document.getElementById('app-toast');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'app-toast';
+        el.style.cssText = [
+          'position:fixed', 'left:12px', 'right:12px',
+          'bottom:calc(var(--nav-height) + 14px)',
+          'z-index:3000', 'padding:11px 14px', 'border-radius:10px',
+          'font-size:13px', 'font-weight:600', 'line-height:1.35',
+          'box-shadow:0 6px 20px rgba(15,23,42,0.28)',
+          'transition:opacity .2s ease', 'opacity:0',
+          'pointer-events:none', 'color:#fff'
+        ].join(';');
+        document.body.appendChild(el);
+      }
+      el.style.background = kind === 'error' ? '#b91c1c' : '#15803d';
+      el.textContent = message;
+      el.style.opacity = '1';
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(function () { el.style.opacity = '0'; }, kind === 'error' ? 5000 : 2600);
+    }
+
+    /* ==================== GRANSKA PASS FÖRE SPARANDE ==================== */
+    let pendingShiftReview = null;
+
     function stopShift() {
       const shift = getActiveShift();
       if (!shift) return;
 
-      releaseWakeLock(); 
+      releaseWakeLock();
       stopBackgroundAudioKeepAlive();
-
-      let totalBreakMs = shift.breakTimeMs;
-      let breaksList = shift.breaks ? [...shift.breaks] : [];
-
-      if (shift.status === 'break' && shift.breakStart) {
-        const breakEnd = Date.now();
-        totalBreakMs += (breakEnd - shift.breakStart);
-        breaksList.push({
-          start: new Date(shift.breakStart).toTimeString().slice(0, 5),
-          end: new Date(breakEnd).toTimeString().slice(0, 5)
-        });
-      }
 
       const startDate = new Date(shift.startTime);
       const endDate = new Date();
 
-      const dateStr = startDate.toISOString().slice(0, 10);
-      const startTimeStr = startDate.toTimeString().slice(0, 5);
-      const endTimeStr = endDate.toTimeString().slice(0, 5);
-      const breakMinutes = Math.round(totalBreakMs / (1000 * 60));
+      let totalBreakMs = shift.breakTimeMs || 0;
+      let breaksList = shift.breaks ? shift.breaks.map(function (b) { return { start: b.start, end: b.end }; }) : [];
+
+      if (shift.status === 'break' && shift.breakStart) {
+        totalBreakMs += (endDate.getTime() - shift.breakStart);
+        breaksList.push({
+          start: new Date(shift.breakStart).toTimeString().slice(0, 5),
+          end: endDate.toTimeString().slice(0, 5)
+        });
+      }
 
       const workedMs = Math.max(0, (endDate - startDate) - totalBreakMs);
-      const workedHours = Number((workedMs / (1000 * 60 * 60)).toFixed(2));
 
-      const entries = getTimeEntries();
-      const newEntry = {
-        id: 'entry_' + Date.now(),
-        customerId: shift.customerId,
+      pendingShiftReview = {
+        customerId: shift.customerId || '',
         project: '',
-        date: dateStr,
-        startTime: startTimeStr,
-        endTime: endTimeStr,
-        hours: workedHours,
-        breakMin: breakMinutes,
+        date: localDateStr(startDate),
+        startTime: startDate.toTimeString().slice(0, 5),
+        endTime: endDate.toTimeString().slice(0, 5),
+        hours: Number((workedMs / (1000 * 60 * 60)).toFixed(2)),
+        breakMin: Math.round(totalBreakMs / (1000 * 60)),
         breaks: breaksList,
-        desc: 'Stämplat pass'
+        desc: 'Stämplat pass',
+        shiftStartMs: shift.startTime
       };
 
-      entries.unshift(newEntry);
-      saveTimeEntries(entries);
+      openShiftReview();
+    }
 
+    function localDateStr(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return y + '-' + m + '-' + day;
+    }
+
+    function openShiftReview() {
+      if (!pendingShiftReview) return;
+      const r = pendingShiftReview;
+
+      document.getElementById('shift-customer').innerHTML = '<option value="">Välj kund...</option>' +
+        getCustomers().map(function (c) {
+          return '<option value="' + c.id + '"' + (c.id === r.customerId ? ' selected' : '') + '>' + c.name + '</option>';
+        }).join('');
+
+      document.getElementById('shift-project').value = r.project || '';
+      document.getElementById('shift-date').value = r.date;
+      document.getElementById('shift-start').value = r.startTime;
+      document.getElementById('shift-end').value = r.endTime;
+      document.getElementById('shift-hours').value = r.hours;
+      document.getElementById('shift-desc').value = r.desc || '';
+
+      const box = document.getElementById('shift-breaks');
+      box.innerHTML = '';
+      (r.breaks || []).forEach(function (b) { addShiftBreakRow(b.start, b.end); });
+
+      recalcShiftDialog();
+      document.getElementById('shift-review-modal').showModal();
+    }
+
+    function addShiftBreakRow(start, end) {
+      const box = document.getElementById('shift-breaks');
+      const row = document.createElement('div');
+      row.className = 'form-row shift-break-row';
+      row.style.marginBottom = '6px';
+      row.innerHTML =
+        '<div class="form-group" style="margin-bottom:0;">' +
+          '<input type="time" class="shift-break-start" value="' + (start || '') + '" onchange="recalcShiftDialog()">' +
+        '</div>' +
+        '<div class="form-group" style="margin-bottom:0;">' +
+          '<input type="time" class="shift-break-end" value="' + (end || '') + '" onchange="recalcShiftDialog()">' +
+        '</div>' +
+        '<div style="display:flex; align-items:center;">' +
+          '<button type="button" class="btn btn-danger btn-sm" onclick="this.closest(\'.shift-break-row\').remove(); recalcShiftDialog();">✕</button>' +
+        '</div>';
+      box.appendChild(row);
+    }
+
+    function shiftBreakMinutes() {
+      let total = 0;
+      document.querySelectorAll('#shift-breaks .shift-break-row').forEach(function (row) {
+        const s = row.querySelector('.shift-break-start').value;
+        const e = row.querySelector('.shift-break-end').value;
+        if (!s || !e) return;
+        let sm = parseInt(s.slice(0, 2), 10) * 60 + parseInt(s.slice(3), 10);
+        let em = parseInt(e.slice(0, 2), 10) * 60 + parseInt(e.slice(3), 10);
+        if (em < sm) em += 24 * 60;
+        total += Math.max(0, em - sm);
+      });
+      return total;
+    }
+
+    /** Räknar om arbetad tid medan dialogen redigeras, så siffran stämmer. */
+    function recalcShiftDialog() {
+      if (!pendingShiftReview) return;
+      const date = document.getElementById('shift-date').value || pendingShiftReview.date;
+      const start = document.getElementById('shift-start').value;
+      const end = document.getElementById('shift-end').value;
+      const brk = shiftBreakMinutes();
+
+      document.getElementById('shift-break-total').innerText = brk;
+
+      if (start && end) {
+        let s = new Date(date + 'T' + start);
+        let e = new Date(date + 'T' + end);
+        if (e < s) e.setDate(e.getDate() + 1);
+        const mins = Math.max(0, (e - s) / 60000 - brk);
+        document.getElementById('shift-hours').value = Number((mins / 60).toFixed(2));
+      }
+    }
+
+    function cancelShiftReview() {
+      if (!confirm('Passet är inte sparat ännu. Vill du avbryta granskningen och fortsätta passet?')) return;
+      document.getElementById('shift-review-modal').close();
+    }
+
+    function confirmShiftReview() {
+      const r = pendingShiftReview;
+      if (!r) return;
+
+      const customerId = document.getElementById('shift-customer').value;
+      if (!customerId) { alert('Välj en kund för passet.'); return; }
+
+      const hours = safeNum(document.getElementById('shift-hours').value);
+      if (hours <= 0) { alert('Arbetad tid måste vara större än 0.'); return; }
+
+      const breaks = [];
+      document.querySelectorAll('#shift-breaks .shift-break-row').forEach(function (row) {
+        const s = row.querySelector('.shift-break-start').value;
+        const e = row.querySelector('.shift-break-end').value;
+        if (s || e) breaks.push({ start: s, end: e });
+      });
+
+      const entry = {
+        id: 'entry_' + Date.now(),
+        customerId: customerId,
+        project: document.getElementById('shift-project').value.trim(),
+        date: document.getElementById('shift-date').value,
+        startTime: document.getElementById('shift-start').value,
+        endTime: document.getElementById('shift-end').value,
+        hours: hours,
+        breakMin: shiftBreakMinutes(),
+        breaks: breaks,
+        desc: document.getElementById('shift-desc').value.trim()
+      };
+
+      const entries = getTimeEntries();
+      const existing = entries.findIndex(function (e) {
+        return r.shiftStartMs && e.shiftStartMs === r.shiftStartMs;
+      });
+      if (existing >= 0) entries[existing] = entry;
+      else entries.unshift(entry);
+
+      pendingShiftReview = null;
+      document.getElementById('shift-review-modal').close();
+      saveTimeEntries(entries);
       setActiveShift(null);
-      alert(`Passet avslutat och sparat! (${workedHours} h arbetad tid)`);
+      showToast('Passet sparat: ' + hours + ' h', 'success');
     }
 
     let wakeLock = null;
@@ -3249,6 +3966,26 @@
       summaryCard.style.color = '#fff';
       summaryCard.style.marginTop = '16px';
       
+      // Utlägg och milersättning för samma period och kund som passen.
+      const expenseFrom = viewMode === 'monthly' ? (monthSelect.value + '-01') : '';
+      const expenseTo = viewMode === 'monthly'
+        ? (() => {
+            const p = monthSelect.value.split('-');
+            const last = new Date(parseInt(p[0], 10), parseInt(p[1], 10), 0);
+            return localDateStr(last);
+          })()
+        : '';
+      const periodExpenses = getExpenses().filter(e => {
+        if (filterCustId !== 'all' && e.customerId !== filterCustId) return false;
+        if (expenseFrom && (e.date || '') < expenseFrom) return false;
+        if (expenseTo && (e.date || '') > expenseTo) return false;
+        return true;
+      });
+      const expSum = periodExpenses.filter(e => e.kind !== 'mileage')
+        .reduce((sum, e) => sum + expenseTotal(e), 0);
+      const milSum = periodExpenses.filter(e => e.kind === 'mileage')
+        .reduce((sum, e) => sum + expenseTotal(e), 0);
+
       const selectedCustObj = customers.find(c => c.id === filterCustId);
       const custLabel = selectedCustObj ? selectedCustObj.name : 'Alla kunder';
       const timeLabel = viewMode === 'monthly' ? monthSelect.value : 'Alla pass';
@@ -3264,6 +4001,16 @@
           <span>Helg-OB: <strong>${Number(totalWeekendObHours.toFixed(2))} h</strong> (${Math.round(totalWeekendObCost).toLocaleString('sv-SE')} kr)</span>
           <span>Övertid: <strong>${Number(totalOtHours.toFixed(2))} h</strong> (${Math.round(totalOtCost).toLocaleString('sv-SE')} kr)</span>
         </div>
+        ${periodExpenses.length > 0 ? `
+        <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; font-size:13px; margin-top:6px; color:#94a3b8; border-top:1px solid #334155; padding-top:6px;">
+          <span>Utlägg: <strong>${formatKr(expSum)} kr</strong> (${periodExpenses.filter(e => e.kind !== 'mileage').length} st)</span>
+          <span>Milersättning: <strong>${formatKr(milSum)} kr</strong></span>
+          <span>Att få tillbaka: <strong style="color:#fff;">${formatKr(expSum + milSum)} kr</strong></span>
+        </div>` : ''}
+        <div style="font-size:12px; margin-top:8px; color:#c7d2fe;">
+          Att fakturera: <strong style="color:#fff;">${Math.round(grandTotalCost + expSum + milSum).toLocaleString('sv-SE')} kr</strong>
+          <span style="color:#94a3b8;">(arbete + utlägg)</span>
+        </div>
       `;
       listContainer.appendChild(summaryCard);
     }
@@ -3272,6 +4019,28 @@
       document.getElementById('export-customer-select').value = 'all';
       document.getElementById('export-from-date').value = '';
       document.getElementById('export-to-date').value = '';
+    }
+
+    /**
+     * Utlägg för samma kund och datumintervall som de exporterade passen.
+     * Saknar urvalet datum tas alla poster för kunden med.
+     */
+    function getExpensesForExport(filteredEntries) {
+      const custFilter = document.getElementById('export-customer-select').value;
+      const fromDate = document.getElementById('export-from-date').value;
+      const toDate = document.getElementById('export-to-date').value;
+
+      let from = fromDate;
+      let to = toDate;
+      if (!from && filteredEntries.length > 0) from = filteredEntries[0].date;
+      if (!to && filteredEntries.length > 0) to = filteredEntries[filteredEntries.length - 1].date;
+
+      return getExpenses().filter(e => {
+        if (custFilter !== 'all' && e.customerId !== custFilter) return false;
+        if (from && (e.date || '') < from) return false;
+        if (to && (e.date || '') > to) return false;
+        return true;
+      }).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
     }
 
     function getFilteredEntriesForExport() {
@@ -3793,6 +4562,13 @@
 
       const allSplitRows = buildReportRowsWithOvertime(filtered, getTimeEntries(), customers);
 
+      // Utlägg och milersättning för samma kund och period som passen.
+      const selectedExpenses = getExpensesForExport(filtered);
+      const expOnlySum = selectedExpenses.filter(e => e.kind !== 'mileage')
+        .reduce((sum, e) => sum + expenseTotal(e), 0);
+      const milOnlySum = selectedExpenses.filter(e => e.kind === 'mileage')
+        .reduce((sum, e) => sum + expenseTotal(e), 0);
+
       const hasOb = allSplitRows.some(r => r.obHours > 0);
       const hasOt = allSplitRows.some(r => r.otHours > 0);
 
@@ -3882,7 +4658,10 @@
         ["Vardags-OB", `${Number(totalObHoursSum.toFixed(2))} h (${Math.round(totalObCostSum)} kr)`],
         ["Helg-OB", `${Number(totalWkndHoursSum.toFixed(2))} h (${Math.round(totalWkndCostSum)} kr)`],
         ["Övertid", `${Number(totalOtHoursSum.toFixed(2))} h (${Math.round(totalOtCostSum)} kr)`],
-        ["Total ersättning", `${Number(totalCostSum.toFixed(2))} kr`]
+        ["Total ersättning", `${Number(totalCostSum.toFixed(2))} kr`],
+        ["Utlägg", `${Number(expOnlySum.toFixed(2))} kr`],
+        ["Milersättning", `${Number(milOnlySum.toFixed(2))} kr`],
+        ["Att fakturera (arbete + utlägg)", `${Number((totalCostSum + expOnlySum + milOnlySum).toFixed(2))} kr`]
       ];
 
       const rastSheetRows = [
@@ -3915,6 +4694,23 @@
         }
       });
 
+      const utlaggRows = [["Datum", "Typ", "Kund", "Beskrivning", "Antal km", "Kr/km", "Belopp (kr)"]];
+      selectedExpenses.forEach(e => {
+        const cust = customers.find(c => c.id === e.customerId);
+        utlaggRows.push([
+          e.date || '',
+          e.kind === 'mileage' ? 'Milersättning' : 'Utlägg',
+          cust ? cust.name : '',
+          e.desc || '',
+          e.kind === 'mileage' ? (Number(e.km) || 0) : '',
+          e.kind === 'mileage' ? (Number(e.kmRate) || 0) : '',
+          Number(expenseTotal(e).toFixed(2))
+        ]);
+      });
+      if (selectedExpenses.length > 0) {
+        utlaggRows.push(["Totalt", "", "", "", "", "", Number((expOnlySum + milOnlySum).toFixed(2))]);
+      }
+
       const wb = XLSX.utils.book_new();
       const wsSamm = XLSX.utils.aoa_to_sheet(sammRows);
       const wsTid = XLSX.utils.aoa_to_sheet(tidSheetRows);
@@ -3923,6 +4719,9 @@
       XLSX.utils.book_append_sheet(wb, wsSamm, "Sammanfattning");
       XLSX.utils.book_append_sheet(wb, wsTid, "Tid");
       XLSX.utils.book_append_sheet(wb, wsRast, "Rast");
+      if (selectedExpenses.length > 0) {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(utlaggRows), "Utlägg");
+      }
 
       const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
       await saveOrShareFile(excelBuffer, `Tidrapport_${clientName}.xlsx`, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
@@ -3946,6 +4745,12 @@
       else headerCols.push("Timmar");
       if (hasOt) headerCols.push("Övertid");
       headerCols.push("Taxa/tim", "Ersättning", "Projekt", "Kund", "Beskrivning");
+
+      const selectedExpenses = getExpensesForExport(filtered);
+      const expOnlySum = selectedExpenses.filter(e => e.kind !== 'mileage')
+        .reduce((sum, e) => sum + expenseTotal(e), 0);
+      const milOnlySum = selectedExpenses.filter(e => e.kind === 'mileage')
+        .reduce((sum, e) => sum + expenseTotal(e), 0);
 
       let csv = `Tidrapport ${clientName}\n\n`;
       csv += headerCols.join(";") + "\n";
@@ -3986,11 +4791,30 @@
       totalCols.push("", Number(totalCostSum.toFixed(2)), "", "", "");
       csv += totalCols.join(";") + "\n";
 
+      if (selectedExpenses.length > 0) {
+        csv += "\nUtlägg & milersättning\n";
+        csv += "Datum;Typ;Kund;Beskrivning;Antal km;Kr/km;Belopp (kr)\n";
+        selectedExpenses.forEach(e => {
+          const cust = customers.find(c => c.id === e.customerId);
+          csv += [
+            e.date || '',
+            e.kind === 'mileage' ? 'Milersättning' : 'Utlägg',
+            `"${cust ? cust.name : ''}"`,
+            `"${e.desc || ''}"`,
+            e.kind === 'mileage' ? (Number(e.km) || 0) : '',
+            e.kind === 'mileage' ? (Number(e.kmRate) || 0) : '',
+            Number(expenseTotal(e).toFixed(2))
+          ].join(";") + "\n";
+        });
+        csv += ["Totalt", "", "", "", "", "", Number((expOnlySum + milOnlySum).toFixed(2))].join(";") + "\n";
+        csv += `\nAtt fakturera (arbete + utlägg);${Number((totalCostSum + expOnlySum + milOnlySum).toFixed(2))} kr\n`;
+      }
+
       await saveOrShareFile(csv, `Tidrapport_${clientName}.csv`, 'text/csv;charset=utf-8;');
     }
 
     async function exportData() {
-      const backupObj = { version: "5.20", profileId: activeProfileId, customers: getCustomers(), entries: getTimeEntries(), client: getClientInfo(), schedule: getScheduleInfo() };
+      const backupObj = { version: "5.21", profileId: activeProfileId, customers: getCustomers(), entries: getTimeEntries(), expenses: getExpenses(), client: getClientInfo(), schedule: getScheduleInfo() };
       await saveOrShareFile(JSON.stringify(backupObj, null, 2), `backup_${activeProfileId}.json`, 'application/json');
     }
 
@@ -4191,6 +5015,7 @@
       updateTimerUI();
       loadSyncSettingsUI();
       renderAutoBackupList();
+      renderExpenseList();
       checkUpcomingShiftNotifications();
     });
   </script>

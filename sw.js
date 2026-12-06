@@ -1,27 +1,70 @@
-// SW.JS - Service Worker för tidsrapporteringsappen[span_1](start_span)[span_1](end_span)
+// Service worker för tidsrapporteringsappen.
+//
+// VIKTIGT: höj CACHE_NAME varje gång index.html ändras. Filen cachas annars
+// kvar och telefonen visar en gammal version av appen.
+
+const CACHE_NAME = 'tidsrapport-v4-utlagg';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-192.png',
+  './icon-512.png'
+];
 
 self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(ASSETS))
+      .catch(() => {})
+  );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(clients.claim());
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+      ))
+      .then(() => clients.claim())
+  );
 });
 
-// Hantera meddelanden från appen (när timern startar, stoppas eller byter status)[span_2](start_span)[span_2](end_span)
+// Nät först, cache som reserv. Då syns alltid senaste versionen när telefonen
+// är online, men appen fungerar fortfarande offline.
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin) return;
+
+  event.respondWith(
+    fetch(event.request)
+      .then((response) => {
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return response;
+      })
+      .catch(() => caches.match(event.request).then((hit) => hit || caches.match('./index.html')))
+  );
+});
+
+// Hantera meddelanden från appen (när timern startar, stoppas eller byter status)
 self.addEventListener('message', (event) => {
   if (!event.data) return;
 
   if (event.data.type === 'UPDATE_SHIFT_NOTIFICATION') {
-    const { title, body, isRunning, isBreak } = event.data;
+    const { title, body, isBreak } = event.data;
 
     const options = {
       body: body,
       icon: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="48" fill="%232563eb"/><text x="50" y="68" font-size="55" text-anchor="middle" fill="white" font-family="sans-serif" font-weight="bold">T</text></svg>',
-      tag: 'active-shift-notification', // Gör att notisen uppdateras i stället för att skapa nya[span_3](start_span)[span_3](end_span)
+      tag: 'active-shift-notification',
       renotify: false,
-      ongoing: true, // Håller notisen kvar i mobilen så den inte sveps bort av misstag (där det stöds)[span_4](start_span)[span_4](end_span)
-      silent: true,  // Gör att mobilen inte plingar till varje gång notisen synkas[span_5](start_span)[span_5](end_span)
+      ongoing: true,
+      silent: true,
       actions: [
         {
           action: 'toggle_break',
@@ -40,12 +83,11 @@ self.addEventListener('message', (event) => {
   }
 });
 
-// Hantera klick på knappar direkt i notisen[span_6](start_span)[span_6](end_span)
+// Hantera klick på knappar direkt i notisen
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
   if (event.action === 'toggle_break') {
-    // Skicka meddelande till appen att växla rast/arbete[span_7](start_span)[span_7](end_span)
     event.waitUntil(
       clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
         for (const client of clientList) {
@@ -58,7 +100,6 @@ self.addEventListener('notificationclick', (event) => {
       })
     );
   } else {
-    // Klick på själva notisen öppnar appen[span_8](start_span)[span_8](end_span)
     event.waitUntil(
       clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
         for (const client of clientList) {
