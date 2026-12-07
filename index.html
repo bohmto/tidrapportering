@@ -4006,6 +4006,23 @@
     }
 
     /**
+     * Summerar utläggen för ett urval. Returnerar null när det inte finns några,
+     * så att exporten då ser ut exakt som förut (inga tomma blad, kolumner eller
+     * rubriker). Samma mekanism som i Android-appen.
+     */
+    function summarizeExpenses(expenses) {
+      if (!expenses || expenses.length === 0) return null;
+      const expOnly = expenses.filter(e => e.kind !== 'mileage');
+      const milOnly = expenses.filter(e => e.kind === 'mileage');
+      return {
+        count: expenses.length,
+        expenseSum: expOnly.reduce((sum, e) => sum + expenseTotal(e), 0),
+        mileageSum: milOnly.reduce((sum, e) => sum + expenseTotal(e), 0),
+        kmSum: milOnly.reduce((sum, e) => sum + (Number(e.km) || 0), 0)
+      };
+    }
+
+    /**
      * Utlägg för samma kund och datumintervall som de exporterade passen.
      * Saknar urvalet datum tas alla poster för kunden med.
      */
@@ -4547,11 +4564,11 @@
       const allSplitRows = buildReportRowsWithOvertime(filtered, getTimeEntries(), customers);
 
       // Utlägg och milersättning för samma kund och period som passen.
+      // expSummary är null när urvalet saknar utlägg – då lämnas rapporten orörd.
       const selectedExpenses = getExpensesForExport(filtered);
-      const expOnlySum = selectedExpenses.filter(e => e.kind !== 'mileage')
-        .reduce((sum, e) => sum + expenseTotal(e), 0);
-      const milOnlySum = selectedExpenses.filter(e => e.kind === 'mileage')
-        .reduce((sum, e) => sum + expenseTotal(e), 0);
+      const expSummary = summarizeExpenses(selectedExpenses);
+      const expOnlySum = expSummary ? expSummary.expenseSum : 0;
+      const milOnlySum = expSummary ? expSummary.mileageSum : 0;
 
       const hasOb = allSplitRows.some(r => r.obHours > 0);
       const hasOt = allSplitRows.some(r => r.otHours > 0);
@@ -4642,11 +4659,18 @@
         ["Vardags-OB", `${Number(totalObHoursSum.toFixed(2))} h (${Math.round(totalObCostSum)} kr)`],
         ["Helg-OB", `${Number(totalWkndHoursSum.toFixed(2))} h (${Math.round(totalWkndCostSum)} kr)`],
         ["Övertid", `${Number(totalOtHoursSum.toFixed(2))} h (${Math.round(totalOtCostSum)} kr)`],
-        ["Total ersättning", `${Number(totalCostSum.toFixed(2))} kr`],
-        ["Utlägg", `${Number(expOnlySum.toFixed(2))} kr`],
-        ["Milersättning", `${Number(milOnlySum.toFixed(2))} kr`],
-        ["Att fakturera (arbete + utlägg)", `${Number((totalCostSum + expOnlySum + milOnlySum).toFixed(2))} kr`]
+        ["Total ersättning", `${Number(totalCostSum.toFixed(2))} kr`]
       ];
+
+      // Utläggsraderna läggs bara till när urvalet faktiskt innehåller utlägg.
+      if (expSummary) {
+        sammRows.push(
+          ["Utlägg", `${Number(expSummary.expenseSum.toFixed(2))} kr`],
+          ["Milersättning", `${Number(expSummary.mileageSum.toFixed(2))} kr`],
+          ["Att få tillbaka", `${Number((expSummary.expenseSum + expSummary.mileageSum).toFixed(2))} kr`],
+          ["Att fakturera (arbete + utlägg)", `${Number((totalCostSum + expSummary.expenseSum + expSummary.mileageSum).toFixed(2))} kr`]
+        );
+      }
 
       const rastSheetRows = [
         ["Datum", "Start", "Slut", "Varaktighet (h)"]
@@ -4678,21 +4702,27 @@
         }
       });
 
-      const utlaggRows = [["Datum", "Typ", "Kund", "Beskrivning", "Antal km", "Kr/km", "Belopp (kr)"]];
-      selectedExpenses.forEach(e => {
-        const cust = customers.find(c => c.id === e.customerId);
+      // Eget blad först när det finns utlägg att redovisa.
+      let utlaggRows = null;
+      if (expSummary) {
+        utlaggRows = [["Datum", "Typ", "Kund", "Beskrivning", "Antal km", "Kr/km", "Belopp (kr)"]];
+        selectedExpenses.forEach(e => {
+          const cust = customers.find(c => c.id === e.customerId);
+          utlaggRows.push([
+            e.date || '',
+            e.kind === 'mileage' ? 'Milersättning' : 'Utlägg',
+            cust ? cust.name : '',
+            e.desc || '',
+            e.kind === 'mileage' ? (Number(e.km) || 0) : '',
+            e.kind === 'mileage' ? (Number(e.kmRate) || 0) : '',
+            Number(expenseTotal(e).toFixed(2))
+          ]);
+        });
         utlaggRows.push([
-          e.date || '',
-          e.kind === 'mileage' ? 'Milersättning' : 'Utlägg',
-          cust ? cust.name : '',
-          e.desc || '',
-          e.kind === 'mileage' ? (Number(e.km) || 0) : '',
-          e.kind === 'mileage' ? (Number(e.kmRate) || 0) : '',
-          Number(expenseTotal(e).toFixed(2))
+          "Totalt", "", "", "",
+          expSummary.kmSum > 0 ? Number(expSummary.kmSum.toFixed(1)) : "",
+          "", Number((expSummary.expenseSum + expSummary.mileageSum).toFixed(2))
         ]);
-      });
-      if (selectedExpenses.length > 0) {
-        utlaggRows.push(["Totalt", "", "", "", "", "", Number((expOnlySum + milOnlySum).toFixed(2))]);
       }
 
       const wb = XLSX.utils.book_new();
@@ -4703,7 +4733,7 @@
       XLSX.utils.book_append_sheet(wb, wsSamm, "Sammanfattning");
       XLSX.utils.book_append_sheet(wb, wsTid, "Tid");
       XLSX.utils.book_append_sheet(wb, wsRast, "Rast");
-      if (selectedExpenses.length > 0) {
+      if (utlaggRows) {
         XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(utlaggRows), "Utlägg");
       }
 
@@ -4731,10 +4761,7 @@
       headerCols.push("Taxa/tim", "Ersättning", "Projekt", "Kund", "Beskrivning");
 
       const selectedExpenses = getExpensesForExport(filtered);
-      const expOnlySum = selectedExpenses.filter(e => e.kind !== 'mileage')
-        .reduce((sum, e) => sum + expenseTotal(e), 0);
-      const milOnlySum = selectedExpenses.filter(e => e.kind === 'mileage')
-        .reduce((sum, e) => sum + expenseTotal(e), 0);
+      const expSummary = summarizeExpenses(selectedExpenses);
 
       let csv = `Tidrapport ${clientName}\n\n`;
       csv += headerCols.join(";") + "\n";
@@ -4775,7 +4802,8 @@
       totalCols.push("", Number(totalCostSum.toFixed(2)), "", "", "");
       csv += totalCols.join(";") + "\n";
 
-      if (selectedExpenses.length > 0) {
+      // Avsnittet skrivs bara ut när det finns utlägg i urvalet.
+      if (expSummary) {
         csv += "\nUtlägg & milersättning\n";
         csv += "Datum;Typ;Kund;Beskrivning;Antal km;Kr/km;Belopp (kr)\n";
         selectedExpenses.forEach(e => {
@@ -4790,8 +4818,10 @@
             Number(expenseTotal(e).toFixed(2))
           ].join(";") + "\n";
         });
-        csv += ["Totalt", "", "", "", "", "", Number((expOnlySum + milOnlySum).toFixed(2))].join(";") + "\n";
-        csv += `\nAtt fakturera (arbete + utlägg);${Number((totalCostSum + expOnlySum + milOnlySum).toFixed(2))} kr\n`;
+        const expTotal = expSummary.expenseSum + expSummary.mileageSum;
+        csv += ["Totalt", "", "", "", "", "", Number(expTotal.toFixed(2))].join(";") + "\n";
+        csv += `\nAtt få tillbaka;${Number(expTotal.toFixed(2))} kr\n`;
+        csv += `Att fakturera (arbete + utlägg);${Number((totalCostSum + expTotal).toFixed(2))} kr\n`;
       }
 
       await saveOrShareFile(csv, `Tidrapport_${clientName}.csv`, 'text/csv;charset=utf-8;');
