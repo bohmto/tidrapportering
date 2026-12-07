@@ -4006,6 +4006,48 @@
     }
 
     /**
+     * Delar upp OB och övertid per typ. Morgon- och kvälls-OB redovisas separat
+     * när bara en av dem finns, och slås ihop till Vardags-OB när båda finns.
+     * Övertid skiljs på kvalificerad (helg) och vanlig. null = förekommer inte.
+     */
+    function summarizeObAndOvertime(rows) {
+      const out = { morning: null, evening: null, weekend: null, ot: null, otQual: null };
+
+      const add = (bucket, hours, cost) => {
+        if (!bucket) bucket = { hours: 0, cost: 0 };
+        bucket.hours += hours;
+        bucket.cost += cost;
+        return bucket;
+      };
+
+      rows.forEach(r => {
+        const hours = Number(r.hours) || 0;
+        if (hours <= 0) return;
+        const project = r.project || '';
+
+        if ((Number(r.obHours) || 0) > 0) {
+          if (project.includes('Helg-OB')) {
+            out.weekend = add(out.weekend, Number(r.obHours), Number(r.cost) || 0);
+          } else if (project.includes('(Morgon-OB)')) {
+            out.morning = add(out.morning, Number(r.obHours), Number(r.cost) || 0);
+          } else {
+            out.evening = add(out.evening, Number(r.obHours), Number(r.cost) || 0);
+          }
+        }
+
+        if ((Number(r.otHours) || 0) > 0) {
+          if (project.includes('Kval. övertid')) {
+            out.otQual = add(out.otQual, Number(r.otHours), Number(r.cost) || 0);
+          } else {
+            out.ot = add(out.ot, Number(r.otHours), Number(r.cost) || 0);
+          }
+        }
+      });
+
+      return out;
+    }
+
+    /**
      * Summerar utläggen för ett urval. Returnerar null när det inte finns några,
      * så att exporten då ser ut exakt som förut (inga tomma blad, kolumner eller
      * rubriker). Samma mekanism som i Android-appen.
@@ -4626,41 +4668,33 @@
       totalRow.push("", Number(totalCostSum.toFixed(2)), "", "", "");
       tidSheetRows.push(totalRow);
 
-      let totalObHoursSum = 0;
-      let totalObCostSum = 0;
-      let totalWkndHoursSum = 0;
-      let totalWkndCostSum = 0;
-      let totalOtHoursSum = 0;
-      let totalOtCostSum = 0;
-
-      allSplitRows.forEach(sr => {
-        if (sr.obHours > 0) {
-          if (sr.project && sr.project.includes('Helg-OB')) {
-            totalWkndHoursSum += sr.obHours;
-            totalWkndCostSum += sr.cost;
-          } else {
-            totalObHoursSum += sr.obHours;
-            totalObCostSum += sr.cost;
-          }
-        }
-        if (sr.otHours > 0) {
-          totalOtHoursSum += sr.otHours;
-          totalOtCostSum += sr.cost;
-        }
-      });
-
       const sammRows = [
         [`Tidrapport - Sammanfattning`],
         ["Användare:", clientName],
         ["Tidsperiod:", `${minDate} till ${maxDate}`],
         [],
         ["Nyckeltal", "Värde"],
-        ["Total arbetstid", `${Number(totalHoursSum.toFixed(2))} h`],
-        ["Vardags-OB", `${Number(totalObHoursSum.toFixed(2))} h (${Math.round(totalObCostSum)} kr)`],
-        ["Helg-OB", `${Number(totalWkndHoursSum.toFixed(2))} h (${Math.round(totalWkndCostSum)} kr)`],
-        ["Övertid", `${Number(totalOtHoursSum.toFixed(2))} h (${Math.round(totalOtCostSum)} kr)`],
-        ["Total ersättning", `${Number(totalCostSum.toFixed(2))} kr`]
+        ["Total arbetstid", `${Number(totalHoursSum.toFixed(2))} h`]
       ];
+
+      // OB-raderna läggs bara till för de typer som finns i urvalet.
+      const obBreakdown = summarizeObAndOvertime(allSplitRows);
+      const fmtH = (b) => `${Number(b.hours.toFixed(2))} h (${Math.round(b.cost)} kr)`;
+      if (obBreakdown.morning && !obBreakdown.evening) {
+        sammRows.push(["Morgon-OB", fmtH(obBreakdown.morning)]);
+      } else if (obBreakdown.evening && !obBreakdown.morning) {
+        sammRows.push(["Kvälls-OB", fmtH(obBreakdown.evening)]);
+      } else if (obBreakdown.morning && obBreakdown.evening) {
+        sammRows.push(["Vardags-OB", fmtH({
+          hours: obBreakdown.morning.hours + obBreakdown.evening.hours,
+          cost: obBreakdown.morning.cost + obBreakdown.evening.cost
+        })]);
+      }
+      if (obBreakdown.weekend) sammRows.push(["Helg-OB", fmtH(obBreakdown.weekend)]);
+      if (obBreakdown.ot) sammRows.push(["Övertid", fmtH(obBreakdown.ot)]);
+      if (obBreakdown.otQual) sammRows.push(["Kvalificerad övertid (helg)", fmtH(obBreakdown.otQual)]);
+
+      sammRows.push(["Total ersättning", `${Number(totalCostSum.toFixed(2))} kr`]);
 
       // Utläggsraderna läggs bara till när urvalet faktiskt innehåller utlägg.
       if (expSummary) {
@@ -4801,6 +4835,31 @@
       if (hasOt) totalCols.push("");
       totalCols.push("", Number(totalCostSum.toFixed(2)), "", "", "");
       csv += totalCols.join(";") + "\n";
+
+      // OB och övertid skrivs bara ut för de typer som finns i urvalet.
+      const obBreakdown = summarizeObAndOvertime(allSplitRows);
+      const obLines = [];
+      const obLine = (label, b) => `${label};${Number(b.hours.toFixed(2))};${Math.round(b.cost)}`;
+      if (obBreakdown.morning && !obBreakdown.evening) {
+        obLines.push(obLine('Morgon-OB', obBreakdown.morning));
+      } else if (obBreakdown.evening && !obBreakdown.morning) {
+        obLines.push(obLine('Kvälls-OB', obBreakdown.evening));
+      } else if (obBreakdown.morning && obBreakdown.evening) {
+        obLines.push(obLine('Vardags-OB', {
+          hours: obBreakdown.morning.hours + obBreakdown.evening.hours,
+          cost: obBreakdown.morning.cost + obBreakdown.evening.cost
+        }));
+      }
+      if (obBreakdown.weekend) obLines.push(obLine('Helg-OB', obBreakdown.weekend));
+      if (obBreakdown.ot) obLines.push(obLine('Övertid', obBreakdown.ot));
+      if (obBreakdown.otQual) obLines.push(obLine('Kvalificerad övertid (helg)', obBreakdown.otQual));
+
+      // Utan OB eller övertid lämnas rapporten orörd.
+      if (obLines.length > 0) {
+        csv += "\nOB & övertid\n";
+        csv += "Typ;Timmar;Belopp (kr)\n";
+        obLines.forEach(line => { csv += line + "\n"; });
+      }
 
       // Avsnittet skrivs bara ut när det finns utlägg i urvalet.
       if (expSummary) {
