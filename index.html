@@ -495,6 +495,72 @@
       color: #9ca3af;
       border: none;
     }
+    .calendar-cell.mandatory-rest {
+      background: #fee2e2;
+      border-color: #ef4444;
+    }
+    .calendar-cell.mandatory-rest:hover {
+      background: #fecaca;
+    }
+    .calendar-cell.mandatory-rest .day-num {
+      color: #991b1b;
+      font-weight: 700;
+    }
+    .calendar-cell .rest-tag {
+      background: #dc2626;
+      color: #ffffff;
+      font-size: 7.5px;
+      font-weight: 600;
+      line-height: 1.1;
+      border-radius: 3px;
+      padding: 2px;
+      width: 100%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+      text-align: center;
+    }
+    .calendar-cell.rest-until {
+      background: #ffedd5;
+      border-color: #f97316;
+    }
+    .calendar-cell.rest-until:hover {
+      background: #fed7aa;
+    }
+    .calendar-cell.rest-until .day-num {
+      color: #9a3412;
+      font-weight: 700;
+    }
+    .calendar-cell .rest-tag.rest-until-tag {
+      background: #ea580c;
+      color: #ffffff;
+    }
+    .calendar-cell.rest-conflict {
+      background: #fef2f2;
+      border: 2px solid #dc2626;
+    }
+    .calendar-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 10px;
+      font-size: 11px;
+      color: var(--text-muted);
+      align-items: center;
+    }
+    .calendar-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .calendar-legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      display: inline-block;
+      border: 1px solid transparent;
+    }
   </style>
 </head>
 <body>
@@ -836,6 +902,13 @@
           <!-- Genereras av JS -->
         </div>
 
+        <div class="calendar-legend" aria-label="Färgförklaring kalender">
+          <span class="calendar-legend-item"><span class="calendar-legend-swatch" style="background:#fee2e2; border-color:#ef4444;"></span> Måste vila (veckovila)</span>
+          <span class="calendar-legend-item"><span class="calendar-legend-swatch" style="background:#ffedd5; border-color:#f97316;"></span> Vila pågår (del av dag)</span>
+          <span class="calendar-legend-item"><span class="calendar-legend-swatch" style="background:#dbeafe; border-color:#93c5fd;"></span> Pass</span>
+          <span class="calendar-legend-item"><span class="calendar-legend-swatch" style="background:#e2e8f0; border-color:#cbd5e1;"></span> Ledig</span>
+        </div>
+
         <!-- KALENDERIMPORT & INSTÄLLNINGAR -->
         <div class="ob-settings-box" style="margin-top: 16px;">
           <div class="ob-section-title">📅 Importera Schema (.ics / iCalendar)</div>
@@ -1049,6 +1122,8 @@
       </div>
 
       <input type="hidden" id="modal-sched-date" value="">
+
+      <div id="modal-rest-warning" style="display:none; background:#fee2e2; color:#991b1b; border:1px solid #fca5a5; border-radius:8px; padding:10px 12px; margin-bottom:12px; font-size:13px; line-height:1.4;"></div>
 
       <div class="form-group" style="display: flex; justify-content: space-between; align-items: center; background: #f1f5f9; padding: 12px; border-radius: 8px;">
         <label for="modal-sched-off" style="margin: 0;">Ledig / Skiftfri</label>
@@ -1895,6 +1970,132 @@
       return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
     }
 
+    function computeMandatoryRestDays(entries, calendarShifts) {
+      const result = {};
+      const byDate = new Map();
+
+      const pad2 = n => String(n).padStart(2, '0');
+      const toDateStr = d => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+      const toTimeStr = d => `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+
+      const parseShift = (dateStr, startStr, endStr) => {
+        if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+        const sTime = (startStr && /^\d{2}:\d{2}/.test(startStr)) ? startStr.slice(0, 5) : '07:00';
+        const eTime = (endStr && /^\d{2}:\d{2}/.test(endStr)) ? endStr.slice(0, 5) : '16:00';
+        const start = new Date(`${dateStr}T${sTime}:00`);
+        const end = new Date(`${dateStr}T${eTime}:00`);
+        if (isNaN(start.getTime()) || isNaN(end.getTime())) return null;
+        if (end <= start) end.setDate(end.getDate() + 1);
+        return { date: dateStr, start, end };
+      };
+
+      if (calendarShifts && typeof calendarShifts === 'object') {
+        Object.keys(calendarShifts).forEach(dateStr => {
+          const sh = calendarShifts[dateStr];
+          if (!sh || sh.off || sh.busy) return;
+          const parsed = parseShift(dateStr, sh.start, sh.end);
+          if (parsed) byDate.set(dateStr, parsed);
+        });
+      }
+
+      if (Array.isArray(entries)) {
+        entries.forEach(e => {
+          if (!e || !e.date) return;
+          const parsed = parseShift(e.date, e.startTime, e.endTime);
+          if (parsed) byDate.set(e.date, parsed);
+        });
+      }
+
+      const workShifts = Array.from(byDate.values()).sort((a, b) => a.start - b.start);
+      if (workShifts.length === 0) return result;
+
+      const markRestAfter = (lastShift, requiredHours, reasonText) => {
+        const restStart = lastShift.end;
+        const restEnd = new Date(restStart.getTime() + requiredHours * 3600000);
+        const restEndTimeStr = toTimeStr(restEnd);
+        const restEndLabel = restEnd.toLocaleDateString('sv-SE', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' kl ' + restEndTimeStr;
+
+        const cursor = new Date(`${lastShift.date}T00:00:00`);
+        cursor.setDate(cursor.getDate() + 1);
+        const endDay = new Date(restEnd.getFullYear(), restEnd.getMonth(), restEnd.getDate());
+
+        while (cursor <= endDay) {
+          const dStr = toDateStr(cursor);
+          const dayEnd = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 23, 59, 59);
+          const isFullDay = restEnd >= dayEnd || (toDateStr(restEnd) === dStr && restEnd.getHours() >= 12);
+          const existing = result[dStr];
+
+          if (!existing || existing.type !== 'conflict') {
+            if (isFullDay) {
+              result[dStr] = {
+                type: 'mandatory',
+                requiredHours,
+                untilTime: restEndLabel,
+                label: requiredHours >= 45 ? '🛑 Vila 45h' : '🛑 Måste vila',
+                detail: `${reasonText} Minst ${requiredHours}h sammanhängande veckovila krävs (t.o.m. ${restEndLabel}).`
+              };
+            } else if (restEnd > cursor) {
+              result[dStr] = {
+                type: 'until',
+                requiredHours,
+                untilTime: restEndLabel,
+                label: `⏳ Vila →${restEndTimeStr}`,
+                detail: `${reasonText} Veckovilan (${requiredHours}h) pågår till kl ${restEndTimeStr} (${restEndLabel}).`
+              };
+            }
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+      };
+
+      let periodStart = workShifts[0].start;
+      let lastWeeklyRestType = null;
+
+      for (let i = 0; i < workShifts.length; i++) {
+        const curr = workShifts[i];
+
+        if (i > 0) {
+          const prev = workShifts[i - 1];
+          const gapH = (curr.start - prev.end) / 3600000;
+
+          if (gapH >= 45) {
+            lastWeeklyRestType = 'regular';
+            periodStart = curr.start;
+          } else if (gapH >= 24) {
+            lastWeeklyRestType = 'reduced';
+            periodStart = curr.start;
+          } else {
+            const hoursSincePeriodStart = (curr.start - periodStart) / 3600000;
+            if (hoursSincePeriodStart >= 144) {
+              const reqH = lastWeeklyRestType === 'reduced' ? 45 : 24;
+              result[curr.date] = {
+                type: 'conflict',
+                requiredHours: reqH,
+                untilTime: '',
+                label: '🛑 Vilokrav!',
+                detail: `6-dygnsregeln (max 144h mellan veckovilor) överskrids! Du behöver minst ${reqH}h veckovila innan detta pass.`
+              };
+            }
+          }
+        }
+
+        const next = workShifts[i + 1];
+        const isEndOfChain = !next || ((next.start - curr.end) / 3600000 >= 24);
+        if (isEndOfChain) {
+          const spanHours = (curr.end - periodStart) / 3600000;
+          if (spanHours >= 120) {
+            const reqH = lastWeeklyRestType === 'reduced' ? 45 : 24;
+            const reason = lastWeeklyRestType === 'reduced'
+              ? 'Föregående veckovila var förkortad (24–45h) och du har nått 6-dygnsgränsen.'
+              : 'Du har nått 6-dygnsgränsen (max 144h mellan veckovilor).';
+            markRestAfter(curr, reqH, reason);
+          }
+        }
+      }
+
+      return result;
+    }
+
     function renderScheduleCalendar() {
       const grid = document.getElementById('calendar-grid');
       const title = document.getElementById('calendar-month-title');
@@ -1904,6 +2105,7 @@
       const showWorked = sched.showWorkedTime !== false;
       const shifts = sched.calendarShifts || {};
       const entries = getTimeEntries();
+      const mandatoryRestDays = computeMandatoryRestDays(entries, shifts);
 
       const showToggle = document.getElementById('enable-show-worked-time');
       if (showToggle) {
@@ -1995,6 +2197,8 @@
 
           let shiftContent = '';
           let offClass = '';
+          let restClass = '';
+          const restInfo = mandatoryRestDays[cell.dateStr] || null;
 
           if (shift) {
             if (shift.off) {
@@ -2026,9 +2230,24 @@
             }
           }
 
+          if (restInfo) {
+            const safeDetail = (restInfo.detail || '').replace(/"/g, '&quot;');
+            if (restInfo.type === 'conflict') {
+              restClass = ' rest-conflict';
+              shiftContent += `<div class="rest-tag" title="${safeDetail}">${restInfo.label}</div>`;
+            } else if (!shift) {
+              restClass = restInfo.type === 'until' ? ' rest-until' : ' mandatory-rest';
+              const tagCls = restInfo.type === 'until' ? ' rest-until-tag' : '';
+              shiftContent = `<div class="rest-tag${tagCls}" title="${safeDetail}">${restInfo.label}</div>`;
+            } else if (shift.off || shift.busy) {
+              restClass = restInfo.type === 'until' ? ' rest-until' : ' mandatory-rest';
+            }
+          }
+
           const otherMonthClass = cell.otherMonth ? ' other-month' : '';
+          const cellTitle = restInfo ? ` title="${(restInfo.detail || '').replace(/"/g, '&quot;')}"` : '';
           grid.innerHTML += `
-            <div class="calendar-cell ${isToday ? 'today' : ''}${otherMonthClass}${offClass}" onclick="openScheduleDayModal('${cell.dateStr}')">
+            <div class="calendar-cell ${isToday ? 'today' : ''}${otherMonthClass}${offClass}${restClass}"${cellTitle} onclick="openScheduleDayModal('${cell.dateStr}')">
               <span class="day-num">${cell.dayNum}</span>
               ${shiftContent}
             </div>
@@ -2092,6 +2311,18 @@
 
       document.getElementById('modal-sched-date').value = dateStr;
       title.innerText = `Skift ${dateStr}`;
+
+      const restWarnEl = document.getElementById('modal-rest-warning');
+      if (restWarnEl) {
+        const restInfo = computeMandatoryRestDays(entries, shifts)[dateStr];
+        if (restInfo) {
+          restWarnEl.style.display = 'block';
+          restWarnEl.innerHTML = `<strong>${restInfo.label}:</strong> ${restInfo.detail}`;
+        } else {
+          restWarnEl.style.display = 'none';
+          restWarnEl.innerHTML = '';
+        }
+      }
 
       document.getElementById('modal-sched-off').checked = !!currentShift.off;
       document.getElementById('modal-sched-busy').checked = !!currentShift.busy;

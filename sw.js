@@ -3,7 +3,7 @@
 // VIKTIGT: höj CACHE_NAME varje gång index.html ändras. Filen cachas annars
 // kvar och telefonen visar en gammal version av appen.
 
-const CACHE_NAME = 'tidsrapport-v5-ob-dynamisk';
+const CACHE_NAME = 'tidsrapport-v5-vilodagar';
 const ASSETS = [
   './',
   './index.html',
