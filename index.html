@@ -117,6 +117,13 @@
       letter-spacing: 2px;
       margin: 10px 0;
       color: #38bdf8;
+      transition: color 0.2s ease;
+    }
+    .timer-display.is-break {
+      color: #fbbf24;
+    }
+    .timer-display.is-break.is-overdue {
+      color: #f87171;
     }
 
     .status-badge {
@@ -3656,6 +3663,7 @@
       if (!shift) {
         badge.className = 'status-badge status-idle';
         badge.innerText = 'Ej inloggad';
+        clock.className = 'timer-display';
         clock.innerText = '00:00:00';
         subtext.innerText = 'Välj kund och starta passet';
 
@@ -3708,9 +3716,7 @@
         const sec = Math.floor((Math.max(0, currentWorkedMs) / 1000) % 60);
         const min = Math.floor((Math.max(0, currentWorkedMs) / (1000 * 60)) % 60);
         const hrs = Math.floor(Math.max(0, currentWorkedMs) / (1000 * 60 * 60));
-        const clockText = String(hrs).padStart(2, '0') + ':' + String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
-
-        clock.innerText = clockText;
+        const workClockText = String(hrs).padStart(2, '0') + ':' + String(min).padStart(2, '0') + ':' + String(sec).padStart(2, '0');
 
         const startTimeStr = new Date(currentShift.startTime).toTimeString().slice(0, 5);
         
@@ -3764,20 +3770,33 @@
         }
 
         if (currentShift.status === 'working') {
+          clock.className = 'timer-display';
+          clock.innerText = workClockText;
           subtext.innerText = `Startat kl ${startTimeStr} | Nästa rast senast kl ${latestBreakStr}`;
-          topStatusText.innerText = `⏱️ ARBETAR: ${custName} (${clockText}) • Nästa rast senast ${latestBreakStr}`;
-          updateAppStatusIndicators(currentShift, clockText);
-          updateBackgroundNotification(`⏱️ ${clockText} - ${custName}`, `Startade kl ${startTimeStr} | Nästa rast senast kl ${latestBreakStr}`, true, false, currentShift.startTime);
+          topStatusText.innerText = `⏱️ ARBETAR: ${custName} (${workClockText}) • Nästa rast senast ${latestBreakStr}`;
+          updateAppStatusIndicators(currentShift, workClockText);
+          updateBackgroundNotification(`⏱️ ${workClockText} - ${custName}`, `Startade kl ${startTimeStr} | Nästa rast senast kl ${latestBreakStr}`, true, false, currentShift.startTime);
         } else if (currentShift.status === 'break') {
-          const elapsedBreakMs = Date.now() - currentShift.breakStart;
+          const breakStartTs = currentShift.breakStart || Date.now();
+          const elapsedBreakMs = Math.max(0, Date.now() - breakStartTs);
           const bSec = Math.floor((elapsedBreakMs / 1000) % 60);
           const bMin = Math.floor((elapsedBreakMs / (1000 * 60)) % 60);
-          const breakClockText = String(bMin).padStart(2, '0') + ':' + String(bSec).padStart(2, '0');
-          
-          subtext.innerText = `På rast sedan ${new Date(currentShift.breakStart).toTimeString().slice(0,5)} (${breakClockText})`;
-          topStatusText.innerText = `☕ RAST: ${custName} (Rast: ${breakClockText})`;
-          updateAppStatusIndicators(currentShift, clockText);
-          updateBackgroundNotification(`☕ Rast (${breakClockText}) - ${custName}`, `Rast sedan kl ${new Date(currentShift.breakStart).toTimeString().slice(0,5)}`, true, true, currentShift.breakStart);
+          const bHrs = Math.floor(elapsedBreakMs / (1000 * 60 * 60));
+          const breakFullClockText = String(bHrs).padStart(2, '0') + ':' + String(bMin).padStart(2, '0') + ':' + String(bSec).padStart(2, '0');
+          const breakShortClockText = bHrs > 0
+            ? breakFullClockText
+            : String(bMin).padStart(2, '0') + ':' + String(bSec).padStart(2, '0');
+          const targetMin = currentShift.breakTargetMins || 0;
+          const isBreakOverdue = targetMin > 0 && (elapsedBreakMs / 60000) > targetMin;
+
+          // Växla huvudklockan till aktiv rastklocka under rasten
+          clock.className = 'timer-display is-break' + (isBreakOverdue ? ' is-overdue' : '');
+          clock.innerText = breakFullClockText;
+
+          subtext.innerText = `Arbetstid pausad: ${workClockText} · Rast sedan ${new Date(breakStartTs).toTimeString().slice(0,5)}`;
+          topStatusText.innerText = `☕ RAST: ${custName} (Rast: ${breakShortClockText})`;
+          updateAppStatusIndicators(currentShift, breakFullClockText);
+          updateBackgroundNotification(`☕ Rast (${breakShortClockText}) - ${custName}`, `Rast sedan kl ${new Date(breakStartTs).toTimeString().slice(0,5)}`, true, true, breakStartTs);
         }
       }
 
