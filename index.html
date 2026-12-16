@@ -502,6 +502,85 @@
       color: #9ca3af;
       border: none;
     }
+    .multi-booking-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-top: 12px;
+    }
+    .multi-quick-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .multi-quick-btn {
+      background: #e2e8f0;
+      color: #1e293b;
+      border: none;
+      border-radius: 6px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .multi-quick-btn.active {
+      background: #2563eb;
+      color: #fff;
+    }
+    .weekday-pills {
+      display: flex;
+      gap: 4px;
+      margin-top: 8px;
+    }
+    .weekday-pill {
+      flex: 1;
+      text-align: center;
+      padding: 6px 2px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      color: #475569;
+      cursor: pointer;
+      user-select: none;
+    }
+    .weekday-pill input { display: none; }
+    .weekday-pill.checked {
+      background: #2563eb;
+      color: #fff;
+      border-color: #2563eb;
+    }
+    .law-check-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      border: 1px solid transparent;
+    }
+    .law-check-box.ok {
+      background: #ecfdf5;
+      color: #065f46;
+      border-color: #a7f3d0;
+    }
+    .law-check-box.warn {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+    .law-check-box.err {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fca5a5;
+    }
+    .law-check-box ul {
+      margin: 4px 0 0 16px;
+      padding: 0;
+    }
+    .law-check-box li { margin-bottom: 3px; }
     .calendar-cell.mandatory-rest {
       background: #fee2e2;
       border-color: #ef4444;
@@ -1152,11 +1231,11 @@
         <div class="form-row" style="margin-top: 12px;">
           <div class="form-group">
             <label for="modal-sched-start">Starttid</label>
-            <input type="time" id="modal-sched-start" value="07:00">
+            <input type="time" id="modal-sched-start" value="07:00" oninput="updateScheduleModalLawCheck()">
           </div>
           <div class="form-group">
             <label for="modal-sched-end">Sluttid</label>
-            <input type="time" id="modal-sched-end" value="16:00">
+            <input type="time" id="modal-sched-end" value="16:00" oninput="updateScheduleModalLawCheck()">
           </div>
         </div>
 
@@ -1170,6 +1249,46 @@
         </div>
       </div>
 
+      <!-- BOKA FLERA PASS SAMTIDIGT -->
+      <div class="multi-booking-box" id="modal-multi-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <label for="modal-sched-end-date" style="margin:0; font-size:13px; font-weight:700;">📅 Boka flera pass samtidigt</label>
+          <span id="modal-multi-count" style="font-size:12px; color:#2563eb; font-weight:700;">1 dag</span>
+        </div>
+        <div class="multi-quick-btns">
+          <button type="button" class="multi-quick-btn" onclick="applyMultiBookingPreset('1d')">1 dag</button>
+          <button type="button" class="multi-quick-btn" onclick="applyMultiBookingPreset('3d')">3 dagar</button>
+          <button type="button" class="multi-quick-btn" onclick="applyMultiBookingPreset('5d')">5 dagar</button>
+          <button type="button" class="multi-quick-btn" onclick="applyMultiBookingPreset('week')">Vecka (mån–fre)</button>
+          <button type="button" class="multi-quick-btn" onclick="applyMultiBookingPreset('2weeks')">2 veckor</button>
+        </div>
+        <div class="form-row" style="margin-top:8px;">
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="modal-sched-end-date" style="font-size:12px;">Till och med datum</label>
+            <input type="date" id="modal-sched-end-date" onchange="updateScheduleModalLawCheck()">
+          </div>
+        </div>
+        <div id="modal-weekdays-wrap" style="display:none;">
+          <div style="font-size:11.5px; color:var(--text-muted); margin-top:8px;">Välj veckodagar att boka:</div>
+          <div class="weekday-pills" id="modal-weekday-pills">
+            <label class="weekday-pill checked"><input type="checkbox" value="1" checked onchange="syncWeekdayPillStyle(this)">Mån</label>
+            <label class="weekday-pill checked"><input type="checkbox" value="2" checked onchange="syncWeekdayPillStyle(this)">Tis</label>
+            <label class="weekday-pill checked"><input type="checkbox" value="3" checked onchange="syncWeekdayPillStyle(this)">Ons</label>
+            <label class="weekday-pill checked"><input type="checkbox" value="4" checked onchange="syncWeekdayPillStyle(this)">Tor</label>
+            <label class="weekday-pill checked"><input type="checkbox" value="5" checked onchange="syncWeekdayPillStyle(this)">Fre</label>
+            <label class="weekday-pill"><input type="checkbox" value="6" onchange="syncWeekdayPillStyle(this)">Lör</label>
+            <label class="weekday-pill"><input type="checkbox" value="0" onchange="syncWeekdayPillStyle(this)">Sön</label>
+          </div>
+        </div>
+        <label style="display:flex; align-items:center; gap:8px; margin-top:9px; font-size:12px; color:#334155; cursor:pointer;">
+          <input type="checkbox" id="modal-sched-skip-rest" checked style="width:auto;" onchange="updateScheduleModalLawCheck()">
+          🛡️ Hoppa över obligatoriska vilodagar (Vägarbetstidslagen)
+        </label>
+      </div>
+
+      <!-- LIVE KONTROLL MOT VÄGARBETSTIDSLAGEN -->
+      <div id="modal-law-check" class="law-check-box ok" style="display:none;"></div>
+
       <div class="form-group" style="margin-top: 12px;">
         <label for="modal-sched-note">Anteckning / Kund / Uppdrag</label>
         <textarea id="modal-sched-note" rows="2" placeholder="t.ex. kund - servicearbete..."></textarea>
@@ -1179,7 +1298,7 @@
         <button type="button" class="btn btn-danger btn-sm" onclick="deleteScheduleDayModal()">🗑️ Ta bort pass</button>
         <div style="display: flex; gap: 8px;">
           <button type="button" class="btn btn-secondary" onclick="closeScheduleDayModal()">Avbryt</button>
-          <button type="submit" class="btn btn-primary" style="width: auto;">Spara Dag</button>
+          <button type="submit" id="modal-sched-submit-btn" class="btn btn-primary" style="width: auto;">Spara Dag</button>
         </div>
       </div>
     </form>
@@ -1475,6 +1594,10 @@
       const badge = document.getElementById('top-tab-badge');
       if (badge) {
         badge.innerText = TAB_NAMES[tab] || 'Tid';
+      }
+      if (tab === 'schedule') {
+        if (typeof calculateRequiredRest === 'function') calculateRequiredRest();
+        if (typeof renderScheduleCalendar === 'function') renderScheduleCalendar();
       }
     }
 
@@ -2277,16 +2400,333 @@
       div.style.marginBottom = '6px';
       div.innerHTML = `
         <div class="form-group" style="margin-bottom:0;">
-          <input type="time" class="modal-break-start" value="${start}" style="padding: 8px; font-size: 14px;">
+          <input type="time" class="modal-break-start" value="${start}" style="padding: 8px; font-size: 14px;" oninput="updateScheduleModalLawCheck()">
         </div>
         <div class="form-group" style="margin-bottom:0;">
-          <input type="time" class="modal-break-end" value="${end}" style="padding: 8px; font-size: 14px;">
+          <input type="time" class="modal-break-end" value="${end}" style="padding: 8px; font-size: 14px;" oninput="updateScheduleModalLawCheck()">
         </div>
         <div style="display:flex; align-items:center;">
-          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('${rowId}').remove();">✕</button>
+          <button type="button" class="btn btn-danger btn-sm" onclick="document.getElementById('${rowId}').remove(); updateScheduleModalLawCheck();">✕</button>
         </div>
       `;
       container.appendChild(div);
+      if (typeof updateScheduleModalLawCheck === 'function') updateScheduleModalLawCheck();
+    }
+
+    function getBookingTargetDates(startDateStr, endDateStr, allowedWeekdays = [0, 1, 2, 3, 4, 5, 6]) {
+      if (!startDateStr) return [];
+      if (!endDateStr || endDateStr <= startDateStr) return [startDateStr];
+      const allowed = new Set((allowedWeekdays || []).map(Number));
+      const out = [];
+      const cur = new Date(startDateStr + 'T12:00:00');
+      const end = new Date(endDateStr + 'T12:00:00');
+      let guard = 0;
+      while (cur <= end && guard < 62) {
+        if (allowed.has(cur.getDay())) {
+          out.push(`${cur.getFullYear()}-${String(cur.getMonth() + 1).padStart(2, '0')}-${String(cur.getDate()).padStart(2, '0')}`);
+        }
+        cur.setDate(cur.getDate() + 1);
+        guard++;
+      }
+      return out;
+    }
+
+    function getISOWeekKey(dateStr) {
+      const d = new Date(dateStr + 'T12:00:00');
+      const dayNum = (d.getDay() + 6) % 7;
+      d.setDate(d.getDate() - dayNum + 3);
+      const firstThu = new Date(d.getFullYear(), 0, 4);
+      const weekNo = 1 + Math.round(((d - firstThu) / 86400000 - 3 + ((firstThu.getDay() + 6) % 7)) / 7);
+      return `${d.getFullYear()}-v.${weekNo}`;
+    }
+
+    function parseShiftSpan(dateStr, startStr, endStr, breakMin = 0) {
+      const [sh, sm] = String(startStr || '07:00').split(':').map(Number);
+      const [eh, em] = String(endStr || '16:00').split(':').map(Number);
+      const startMin = (sh || 0) * 60 + (sm || 0);
+      let endMin = (eh || 0) * 60 + (em || 0);
+      if (endMin <= startMin) endMin += 1440;
+      const grossMins = endMin - startMin;
+      const workMins = Math.max(0, grossMins - (Number(breakMin) || 0));
+      const baseMs = new Date(dateStr + 'T00:00:00').getTime();
+      const isNight = (startMin < 240 && endMin > 0) || (startMin < 1680 && endMin > 1440);
+      return {
+        date: dateStr,
+        start: startStr || '07:00',
+        end: endStr || '16:00',
+        startMs: baseMs + startMin * 60000,
+        endMs: baseMs + endMin * 60000,
+        workHours: workMins / 60,
+        breakMin: Number(breakMin) || 0,
+        isNight
+      };
+    }
+
+    function validateShiftBookingLaw(targetDates, shiftTemplate, existingEntries = [], existingShifts = {}, opts = {}) {
+      const skipMandatoryRest = opts.skipMandatoryRest !== false;
+      const dates = Array.isArray(targetDates) ? [...targetDates].sort() : [];
+      if (!dates.length) {
+        return { valid: false, bookDates: [], skippedRestDates: [], errors: ['Inga datum valda att boka.'], warnings: [], workHours: 0, breakMins: 0, minRestHours: null };
+      }
+      if (shiftTemplate.off || shiftTemplate.busy) {
+        return { valid: true, bookDates: dates, skippedRestDates: [], errors: [], warnings: [], workHours: 0, breakMins: 0, minRestHours: null };
+      }
+
+      const errors = [];
+      const warnings = [];
+      const sampleSpan = parseShiftSpan(dates[0], shiftTemplate.start, shiftTemplate.end, shiftTemplate.breakMin || 0);
+      const workHours = sampleSpan.workHours;
+      const breakMins = sampleSpan.breakMin;
+
+      if (workHours > 9 && breakMins < 45) {
+        errors.push(`Rastkrav (18 §): Pass över 9h (${workHours.toFixed(1).replace('.', ',')}h) kräver minst 45 min rast (nu ${breakMins} min).`);
+      } else if (workHours > 6 && breakMins < 30) {
+        errors.push(`Rastkrav (18 §): Pass över 6h (${workHours.toFixed(1).replace('.', ',')}h) kräver minst 30 min rast (nu ${breakMins} min).`);
+      }
+
+      if (sampleSpan.isNight && workHours > 10) {
+        errors.push(`Nattarbete (15 §): Passet berör nattid (00:00–04:00) och är ${workHours.toFixed(1).replace('.', ',')}h — max 10h arbetstid per 24h-period.`);
+      }
+
+      const simShifts = { ...(existingShifts || {}) };
+      const bookDates = [];
+      const skippedRestDates = [];
+      const bookedSet = new Set();
+
+      dates.forEach(d => {
+        const restBefore = computeMandatoryRestDays(existingEntries || [], simShifts)[d];
+        if (restBefore && (restBefore.type === 'mandatory' || restBefore.type === 'conflict')) {
+          if (skipMandatoryRest) {
+            skippedRestDates.push(d);
+            return;
+          }
+          errors.push(`Veckovila (6-dygnsregeln): ${d} krockar med obligatorisk veckovila (${restBefore.label}).`);
+        }
+        bookDates.push(d);
+        bookedSet.add(d);
+        simShifts[d] = { ...shiftTemplate };
+      });
+
+      if (bookDates.length === 0) {
+        return {
+          valid: false,
+          bookDates,
+          skippedRestDates,
+          errors: ['Alla valda dagar är obligatoriska vilodagar enligt 6-dygnsregeln.'],
+          warnings,
+          workHours,
+          breakMins,
+          minRestHours: null
+        };
+      }
+
+      const finalRest = computeMandatoryRestDays(existingEntries || [], simShifts);
+      Object.keys(finalRest).sort().forEach(d => {
+        if (finalRest[d].type === 'conflict' && !bookedSet.has(d) && d >= bookDates[0]) {
+          warnings.push(`6-dygnsregeln: Efterföljande pass ${d} hamnar i vilokonflikt — planera in veckovila.`);
+        }
+      });
+
+      const dayMap = new Map();
+      (existingEntries || []).forEach(e => {
+        if (!e || !e.date) return;
+        const sp = parseShiftSpan(e.date, e.startTime || '07:00', e.endTime || '16:00', e.breakMin || 0);
+        if (typeof e.hours === 'number' && e.hours > 0) sp.workHours = e.hours;
+        dayMap.set(e.date, sp);
+      });
+      Object.keys(simShifts).forEach(d => {
+        const sh = simShifts[d];
+        if (!sh || sh.off || sh.busy) return;
+        if (dayMap.has(d) && !bookedSet.has(d)) return;
+        dayMap.set(d, parseShiftSpan(d, sh.start, sh.end, sh.breakMin || 0));
+      });
+
+      const timeline = Array.from(dayMap.values()).sort((a, b) => a.startMs - b.startMs);
+
+      let minRestHours = null;
+      let reducedRestCount = 0;
+      for (let i = 1; i < timeline.length; i++) {
+        const prev = timeline[i - 1];
+        const curr = timeline[i];
+        if (!bookedSet.has(prev.date) && !bookedSet.has(curr.date)) continue;
+        const gapHours = (curr.startMs - prev.endMs) / 3600000;
+        if (gapHours < 24) {
+          if (minRestHours === null || gapHours < minRestHours) minRestHours = gapHours;
+          if (gapHours < 9) {
+            errors.push(`Dygnsvila: Endast ${Math.max(0, gapHours).toFixed(1).replace('.', ',')}h vila mellan ${prev.date} (${prev.end}) och ${curr.date} (${curr.start}) — minst 9h krävs (normalt 11h).`);
+          } else if (gapHours < 11) {
+            reducedRestCount++;
+            warnings.push(`Reducerad dygnsvila: ${gapHours.toFixed(1).replace('.', ',')}h mellan ${prev.date} och ${curr.date} (normalt 11h, max 3 reducerade per vecka).`);
+          }
+        }
+      }
+      if (reducedRestCount > 3) {
+        errors.push(`Dygnsvila: ${reducedRestCount} reducerade dygnsvilor (<11h) — max 3 tillåtna mellan två veckovilor.`);
+      }
+
+      const weekHoursMap = new Map();
+      const touchedWeeks = new Set();
+      timeline.forEach(sp => {
+        const wk = getISOWeekKey(sp.date);
+        weekHoursMap.set(wk, (weekHoursMap.get(wk) || 0) + sp.workHours);
+        if (bookedSet.has(sp.date)) touchedWeeks.add(wk);
+      });
+      Array.from(touchedWeeks).sort().forEach(wk => {
+        const hrs = weekHoursMap.get(wk) || 0;
+        if (hrs > 60) {
+          errors.push(`Max veckoarbetstid (12 §): ${wk} hamnar på ${hrs.toFixed(1).replace('.', ',')}h — absoluta gränsen är 60h/vecka.`);
+        } else if (hrs > 48) {
+          warnings.push(`Veckoarbetstid över 48h: ${wk} hamnar på ${hrs.toFixed(1).replace('.', ',')}h (tillåtet enskilda veckor upp till 60h, snitt max 48h/v).`);
+        }
+      });
+
+      return {
+        valid: errors.length === 0,
+        bookDates,
+        skippedRestDates,
+        errors,
+        warnings,
+        workHours,
+        breakMins,
+        minRestHours
+      };
+    }
+
+    function getModalBreakData() {
+      const breakRows = [];
+      let totalBreakMins = 0;
+      document.querySelectorAll('.modal-break-row-item').forEach(row => {
+        const s = row.querySelector('.modal-break-start')?.value || '';
+        const endB = row.querySelector('.modal-break-end')?.value || '';
+        if (s || endB) {
+          breakRows.push({ start: s, end: endB });
+          if (s && endB) {
+            const [sh, sm] = s.split(':').map(Number);
+            const [eh, em] = endB.split(':').map(Number);
+            let diff = (eh * 60 + em) - (sh * 60 + sm);
+            if (diff < 0) diff += 1440;
+            if (diff > 0) totalBreakMins += diff;
+          }
+        }
+      });
+      return { breakRows, totalBreakMins };
+    }
+
+    function getSelectedModalWeekdays() {
+      const boxes = document.querySelectorAll('#modal-weekday-pills input[type="checkbox"]');
+      if (!boxes || boxes.length === 0) return [0, 1, 2, 3, 4, 5, 6];
+      const days = [];
+      boxes.forEach(cb => { if (cb.checked) days.push(Number(cb.value)); });
+      return days;
+    }
+
+    function syncWeekdayPillStyle(cb) {
+      if (cb && cb.parentElement) {
+        cb.parentElement.classList.toggle('checked', !!cb.checked);
+      }
+      updateScheduleModalLawCheck();
+    }
+
+    function setModalWeekdays(daysArr) {
+      const set = new Set(daysArr);
+      document.querySelectorAll('#modal-weekday-pills input[type="checkbox"]').forEach(cb => {
+        cb.checked = set.has(Number(cb.value));
+        if (cb.parentElement) cb.parentElement.classList.toggle('checked', cb.checked);
+      });
+    }
+
+    function applyMultiBookingPreset(preset) {
+      const startStr = document.getElementById('modal-sched-date')?.value;
+      const endEl = document.getElementById('modal-sched-end-date');
+      if (!startStr || !endEl) return;
+      const d = new Date(startStr + 'T12:00:00');
+      const fmt = dt => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+
+      if (preset === '1d') {
+        endEl.value = startStr;
+      } else if (preset === '3d') {
+        d.setDate(d.getDate() + 2);
+        endEl.value = fmt(d);
+        setModalWeekdays([0, 1, 2, 3, 4, 5, 6]);
+      } else if (preset === '5d') {
+        d.setDate(d.getDate() + 4);
+        endEl.value = fmt(d);
+        setModalWeekdays([0, 1, 2, 3, 4, 5, 6]);
+      } else if (preset === 'week') {
+        const day = d.getDay();
+        const diffToFri = day === 0 ? 5 : (day <= 5 ? 5 - day : 6);
+        d.setDate(d.getDate() + diffToFri);
+        endEl.value = fmt(d);
+        setModalWeekdays([1, 2, 3, 4, 5]);
+      } else if (preset === '2weeks') {
+        d.setDate(d.getDate() + 13);
+        endEl.value = fmt(d);
+        setModalWeekdays([1, 2, 3, 4, 5]);
+      }
+      updateScheduleModalLawCheck();
+    }
+
+    function updateScheduleModalLawCheck() {
+      const startDate = document.getElementById('modal-sched-date')?.value;
+      const endDateEl = document.getElementById('modal-sched-end-date');
+      const weekdaysWrap = document.getElementById('modal-weekdays-wrap');
+      const countEl = document.getElementById('modal-multi-count');
+      const submitBtn = document.getElementById('modal-sched-submit-btn');
+      const lawBox = document.getElementById('modal-law-check');
+      if (!startDate) return;
+
+      const endDate = endDateEl?.value || startDate;
+      const isMulti = endDate > startDate;
+      if (weekdaysWrap) weekdaysWrap.style.display = isMulti ? 'block' : 'none';
+
+      const isOff = !!document.getElementById('modal-sched-off')?.checked;
+      const isBusy = !!document.getElementById('modal-sched-busy')?.checked;
+      const start = document.getElementById('modal-sched-start')?.value || '07:00';
+      const end = document.getElementById('modal-sched-end')?.value || '16:00';
+      const skipRest = document.getElementById('modal-sched-skip-rest')?.checked !== false;
+      const { breakRows, totalBreakMins } = getModalBreakData();
+
+      const targetDates = getBookingTargetDates(startDate, endDate, getSelectedModalWeekdays());
+      const sched = getScheduleInfo();
+      const check = validateShiftBookingLaw(
+        targetDates,
+        { start, end, breaks: breakRows, breakMin: totalBreakMins, off: isOff, busy: isBusy },
+        getTimeEntries(),
+        sched.calendarShifts || {},
+        { skipMandatoryRest: skipRest }
+      );
+
+      const n = check.bookDates.length;
+      if (countEl) {
+        countEl.innerText = n === 1 ? '1 dag' : `${n} pass`;
+      }
+      if (submitBtn) {
+        submitBtn.innerText = n <= 1 ? 'Spara Dag' : `Spara ${n} pass`;
+      }
+
+      if (!lawBox) return;
+      if (isOff || isBusy) {
+        lawBox.style.display = 'none';
+        lawBox.innerHTML = '';
+        return;
+      }
+
+      lawBox.style.display = 'block';
+      const skippedHtml = check.skippedRestDates.length > 0
+        ? `<div style="margin-top:4px;">🛡️ <strong>Hoppar över vilodag(ar):</strong> ${check.skippedRestDates.join(', ')} (obligatorisk veckovila)</div>`
+        : '';
+
+      if (check.errors.length > 0) {
+        lawBox.className = 'law-check-box err';
+        lawBox.innerHTML = `<strong>🛑 Bryter mot Vägarbetstidslagen:</strong><ul>${check.errors.map(e => `<li>${e}</li>`).join('')}</ul>${check.warnings.length ? `<ul>${check.warnings.map(w => `<li>⚠️ ${w}</li>`).join('')}</ul>` : ''}${skippedHtml}`;
+      } else if (check.warnings.length > 0) {
+        lawBox.className = 'law-check-box warn';
+        lawBox.innerHTML = `<strong>⚠️ Observera (Vägarbetstidslagen):</strong><ul>${check.warnings.map(w => `<li>${w}</li>`).join('')}</ul>${skippedHtml}`;
+      } else {
+        lawBox.className = 'law-check-box ok';
+        const restTxt = check.minRestHours !== null ? ` · Minst ${check.minRestHours.toFixed(1).replace('.', ',')}h dygnsvila` : '';
+        lawBox.innerHTML = `<strong>✅ Godkänt enligt Vägarbetstidslagen</strong> — ${n} pass (${check.workHours.toFixed(1).replace('.', ',')}h/pass, rast ${check.breakMins} min${restTxt})${skippedHtml}`;
+      }
     }
 
     function openScheduleDayModal(dateStr) {
@@ -2345,7 +2785,17 @@
         addModalBreakRow(currentShift.breakStart, currentShift.breakEnd);
       }
 
+      const endDateEl = document.getElementById('modal-sched-end-date');
+      if (endDateEl) {
+        endDateEl.value = dateStr;
+        endDateEl.min = dateStr;
+      }
+      const skipRestEl = document.getElementById('modal-sched-skip-rest');
+      if (skipRestEl) skipRestEl.checked = true;
+      setModalWeekdays([1, 2, 3, 4, 5]);
+
       toggleModalDayInputs();
+      updateScheduleModalLawCheck();
       modal.showModal();
     }
 
@@ -2372,6 +2822,7 @@
 
         closeScheduleDayModal();
         renderScheduleCalendar();
+        calculateRequiredRest();
       }
     }
 
@@ -2379,41 +2830,55 @@
       const isOff = document.getElementById('modal-sched-off').checked;
       const isBusy = document.getElementById('modal-sched-busy').checked;
       document.getElementById('modal-sched-times-group').style.display = (isOff || isBusy) ? 'none' : 'block';
+      updateScheduleModalLawCheck();
     }
 
     function saveScheduleDayModal(e) {
       if (e) e.preventDefault();
       const dateStr = document.getElementById('modal-sched-date').value;
+      const endDateStr = document.getElementById('modal-sched-end-date')?.value || dateStr;
       const isOff = document.getElementById('modal-sched-off').checked;
       const isBusy = document.getElementById('modal-sched-busy').checked;
       const start = document.getElementById('modal-sched-start').value;
       const end = document.getElementById('modal-sched-end').value;
       const note = document.getElementById('modal-sched-note').value.trim();
+      const skipRest = document.getElementById('modal-sched-skip-rest')?.checked !== false;
 
-      const breakRows = [];
-      let totalBreakMins = 0;
-      document.querySelectorAll('.modal-break-row-item').forEach(row => {
-        const s = row.querySelector('.modal-break-start').value;
-        const endB = row.querySelector('.modal-break-end').value;
-        if (s || endB) {
-          breakRows.push({ start: s, end: endB });
-          if (s && endB) {
-            const [sh, sm] = s.split(':').map(Number);
-            const [eh, em] = endB.split(':').map(Number);
-            let diff = (eh * 60 + em) - (sh * 60 + sm);
-            if (diff > 0) totalBreakMins += diff;
-          }
-        }
-      });
+      const { breakRows, totalBreakMins } = getModalBreakData();
+      const shiftObj = { start, end, breaks: breakRows, breakMin: totalBreakMins, note, off: isOff, busy: isBusy };
 
       const sched = getScheduleInfo();
       if (!sched.calendarShifts) sched.calendarShifts = {};
 
-      sched.calendarShifts[dateStr] = { start, end, breaks: breakRows, breakMin: totalBreakMins, note, off: isOff, busy: isBusy };
+      const targetDates = getBookingTargetDates(dateStr, endDateStr, getSelectedModalWeekdays());
+      const lawCheck = validateShiftBookingLaw(targetDates, shiftObj, getTimeEntries(), sched.calendarShifts, { skipMandatoryRest: skipRest });
+
+      if (lawCheck.bookDates.length === 0) {
+        alert(lawCheck.errors[0] || 'Inga dagar kunde bokas.');
+        return;
+      }
+
+      if (lawCheck.errors.length > 0) {
+        const msg = '⚠️ Vägarbetstidslagen:\n\n• ' + lawCheck.errors.join('\n• ') + '\n\nVill du ändå spara bokningen?';
+        if (!confirm(msg)) return;
+      }
+
+      lawCheck.bookDates.forEach(d => {
+        sched.calendarShifts[d] = {
+          start,
+          end,
+          breaks: breakRows.map(b => ({ ...b })),
+          breakMin: totalBreakMins,
+          note,
+          off: isOff,
+          busy: isBusy
+        };
+      });
 
       localStorage.setItem(getStorageKey('app_schedule_info_v5'), JSON.stringify(sched));
       closeScheduleDayModal();
       renderScheduleCalendar();
+      calculateRequiredRest();
       checkUpcomingShiftNotifications();
     }
 
@@ -2531,50 +2996,97 @@
       return { dateStr, timeStr };
     }
 
+    let restAutoUpdateInterval = null;
+    function ensureRestAutoUpdater() {
+      if (restAutoUpdateInterval) return;
+      restAutoUpdateInterval = setInterval(() => {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        calculateRequiredRest();
+      }, 5000);
+    }
+
+    function formatDurationHM(ms) {
+      const totalMins = Math.max(0, Math.floor(ms / 60000));
+      const h = Math.floor(totalMins / 60);
+      const m = totalMins % 60;
+      return `${h}h ${String(m).padStart(2, '0')}m`;
+    }
+
+    function formatDurationHMS(ms) {
+      const totalSecs = Math.max(0, Math.floor(ms / 1000));
+      const h = Math.floor(totalSecs / 3600);
+      const m = Math.floor((totalSecs % 3600) / 60);
+      const s = totalSecs % 60;
+      if (h > 0) return `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
+      if (m > 0) return `${m}m ${String(s).padStart(2, '0')}s`;
+      return `${s}s`;
+    }
+
     function calculateRequiredRest() {
+      ensureRestAutoUpdater();
       const entries = getTimeEntries();
+      const activeShift = typeof getActiveShift === 'function' ? getActiveShift() : null;
       const output = document.getElementById('rest-calculator-output');
       if (!output) return;
 
-      if (entries.length === 0) {
+      if (entries.length === 0 && !activeShift) {
         output.innerHTML = '<p style="margin:0; color:var(--text-muted);">Inga registrerade pass ännu. Stämpla eller lägg till pass för att se beräknat vilobehov och regelsökning.</p>';
         return;
       }
 
-      const sorted = [...entries].sort((a, b) => {
-        const dateA = new Date(`${a.date}T${a.startTime || '00:00'}`);
-        const dateB = new Date(`${b.date}T${b.startTime || '00:00'}`);
-        return dateA - dateB;
-      });
+      const now = new Date();
+      const nowMs = now.getTime();
+
+      // Parsa pass med korrekt hantering av nattpass (slut < start => nästa dygn)
+      const parsed = entries
+        .filter(e => e && e.date)
+        .map(e => {
+          const st = e.startTime || '07:00';
+          const startDt = new Date(`${e.date}T${st}:00`);
+          let endDt;
+          if (e.endTime) {
+            endDt = new Date(`${e.date}T${e.endTime}:00`);
+            if (endDt <= startDt) endDt = new Date(endDt.getTime() + 24 * 60 * 60 * 1000);
+          } else {
+            const hrs = parseFloat(e.hours) || 8;
+            endDt = new Date(startDt.getTime() + hrs * 60 * 60 * 1000);
+          }
+          return { raw: e, startDt, endDt };
+        })
+        .filter(p => !isNaN(p.startDt.getTime()) && !isNaN(p.endDt.getTime()))
+        .sort((a, b) => a.startDt - b.startDt);
+
+      // Räkna vilohistorik på pass som har startat (inte framtida pass)
+      const pastShifts = parsed.filter(p => p.startDt.getTime() <= nowMs);
 
       let reducedDailyCount = 0;
       let lastReducedWeekly = null;
-      let lastWeeklyRestType = null; // 'regular' or 'reduced'
-      let lastWeeklyRestEndTime = null;
+      let lastWeeklyRestType = null;
+      let lastWeeklyRestEndTime = pastShifts.length > 0 ? pastShifts[0].startDt : null;
 
-      for (let i = 0; i < sorted.length - 1; i++) {
-        const current = sorted[i];
-        const next = sorted[i + 1];
+      for (let i = 0; i < pastShifts.length - 1; i++) {
+        const current = pastShifts[i];
+        const next = pastShifts[i + 1];
+        const restHours = (next.startDt.getTime() - current.endDt.getTime()) / (1000 * 60 * 60);
 
-        if (!current.date || !current.endTime || !next.date || !next.startTime) continue;
-
-        let currentEnd = new Date(`${current.date}T${current.endTime}`);
-        let nextStart = new Date(`${next.date}T${next.startTime}`);
-        if (nextStart < currentEnd) nextStart.setDate(nextStart.getDate() + 1);
-
-        const restHours = (nextStart - currentEnd) / (1000 * 60 * 60);
+        // En tidigare förkortad helgvila är kompenserad så fort en sammanhängande
+        // vila på minst 9h + bristen (shortage) har tagits (kompensation en bloc).
+        if (lastReducedWeekly && restHours >= 9 + lastReducedWeekly.shortage) {
+          lastReducedWeekly = null;
+        }
 
         if (restHours >= 45) {
           reducedDailyCount = 0;
           lastWeeklyRestType = 'regular';
-          lastWeeklyRestEndTime = nextStart;
+          lastWeeklyRestEndTime = next.startDt;
+          lastReducedWeekly = null;
         } else if (restHours >= 24 && restHours < 45) {
           reducedDailyCount = 0;
           lastWeeklyRestType = 'reduced';
-          lastWeeklyRestEndTime = nextStart;
-          const compDeadline = new Date(nextStart.getTime() + 21 * 24 * 60 * 60 * 1000);
+          lastWeeklyRestEndTime = next.startDt;
+          const compDeadline = new Date(next.startDt.getTime() + 21 * 24 * 60 * 60 * 1000);
           lastReducedWeekly = {
-            date: current.date,
+            date: current.raw.date,
             restHours: Math.round(restHours),
             shortage: 45 - Math.round(restHours),
             deadline: compDeadline
@@ -2584,21 +3096,109 @@
         }
       }
 
-      const lastEntry = sorted[sorted.length - 1];
+      const lastShift = pastShifts.length > 0 ? pastShifts[pastShifts.length - 1] : null;
+      const formatTime = (d) => d.toLocaleDateString('sv-SE', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' kl ' + d.toTimeString().slice(0, 5);
+
+      // Live pågående vila / aktivt pass
+      let liveStatusHtml = '';
+      let ongoingRestHours = 0;
+
+      if (activeShift && activeShift.startTime) {
+        const activeWorkedMs = typeof getWorkedMs === 'function'
+          ? getWorkedMs(activeShift, nowMs)
+          : Math.max(0, nowMs - activeShift.startTime - (activeShift.breakTimeMs || 0));
+        const statusLabel = activeShift.status === 'break' ? '☕ På rast' : '🚛 Aktivt pass pågår';
+        liveStatusHtml = `
+          <div style="background:#eff6ff; color:#1e40af; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #bfdbfe; font-size:13px; line-height:1.4;">
+            <strong>${statusLabel}</strong> — startat kl ${new Date(activeShift.startTime).toTimeString().slice(0, 5)} (${formatDurationHM(activeWorkedMs)} arbetat hittills).
+          </div>
+        `;
+      } else if (lastShift && lastShift.endDt.getTime() <= nowMs) {
+        const ongoingRestMs = nowMs - lastShift.endDt.getTime();
+        ongoingRestHours = ongoingRestMs / (1000 * 60 * 60);
+        const restEndMs = lastShift.endDt.getTime();
+        const earl9Ms = restEndMs + 9 * 3600000;
+        const earl11Ms = restEndMs + 11 * 3600000;
+        const earl24Ms = restEndMs + 24 * 3600000;
+        const earl45Ms = restEndMs + 45 * 3600000;
+        const hhmm = (ms) => new Date(ms).toTimeString().slice(0, 5);
+
+        // Kompensationsvila för en tidigare förkortad helgvila (minst 9h + bristen sammanhängande)
+        if (lastReducedWeekly && ongoingRestHours >= 9 + lastReducedWeekly.shortage) {
+          lastReducedWeekly = null;
+        }
+
+        if (ongoingRestHours >= 45) {
+          // 45h ordinarie veckovila uppnådd -> nollställ alla gamla varningar/räknare
+          reducedDailyCount = 0;
+          lastWeeklyRestType = 'regular';
+          lastWeeklyRestEndTime = null;
+          lastReducedWeekly = null;
+          liveStatusHtml = `
+            <div style="background:#ecfdf5; color:#065f46; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #a7f3d0; font-size:13px; line-height:1.4;">
+              <strong>✅ Ordinarie veckovila (45h) uppnådd — du kan köra nu!</strong><br>
+              Pågående vila sedan ${formatTime(lastShift.endDt)}: <strong>${formatDurationHM(ongoingRestMs)}</strong> — ny 6-dygnsperiod klar när du startar nästa pass.
+            </div>
+          `;
+        } else if (ongoingRestHours >= 24) {
+          reducedDailyCount = 0;
+          lastWeeklyRestType = 'reduced';
+          lastWeeklyRestEndTime = null;
+          lastReducedWeekly = null;
+          const left45 = earl45Ms - nowMs;
+          liveStatusHtml = `
+            <div style="background:#ecfdf5; color:#065f46; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #a7f3d0; font-size:13px; line-height:1.4;">
+              <strong>🟢 Du kan köra nu! Reducerad veckovila (24h) uppnådd</strong><br>
+              Pågående vila sedan ${formatTime(lastShift.endDt)}: <strong>${formatDurationHM(ongoingRestMs)}</strong> · Kvar till 45h ordinarie: <strong>${formatDurationHMS(left45)}</strong>.
+            </div>
+          `;
+        } else if (ongoingRestHours >= 11) {
+          const left24 = earl24Ms - nowMs;
+          liveStatusHtml = `
+            <div style="background:#ecfdf5; color:#065f46; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #a7f3d0; font-size:13px; line-height:1.4;">
+              <strong>🟢 Du kan köra nu! Ordinarie dygnsvila (11h) uppnådd</strong><br>
+              Vilat <strong>${formatDurationHM(ongoingRestMs)}</strong> sedan ${formatTime(lastShift.endDt)} · Kvar till 24h veckovila: <strong>${formatDurationHMS(left24)}</strong>.
+            </div>
+          `;
+        } else if (ongoingRestHours >= 9 && reducedDailyCount < 3) {
+          const left11 = earl11Ms - nowMs;
+          liveStatusHtml = `
+            <div style="background:#fffbeb; color:#92400e; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #fde68a; font-size:13px; line-height:1.4;">
+              <strong>🟡 Du kan köra nu med reducerad dygnsvila (9h)!</strong><br>
+              Pågående vila: <strong>${formatDurationHM(ongoingRestMs)}</strong> (sedan ${formatTime(lastShift.endDt)}) · Vid start används ${reducedDailyCount + 1} av 3 reducerade · Kvar till 11h ordinarie: <strong>${formatDurationHMS(left11)}</strong>.
+            </div>
+          `;
+        } else {
+          const waitTargetMs = reducedDailyCount >= 3 ? earl11Ms : earl9Ms;
+          const waitMs = Math.max(0, waitTargetMs - nowMs);
+          const left9 = Math.max(0, earl9Ms - nowMs);
+          const left11 = Math.max(0, earl11Ms - nowMs);
+          liveStatusHtml = `
+            <div style="background:#fef2f2; color:#991b1b; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #fca5a5; font-size:13px; line-height:1.4;">
+              <strong>🛌 Pågående dygnsvila: ${formatDurationHM(ongoingRestMs)}</strong> (sedan ${formatTime(lastShift.endDt)})<br>
+              ⏳ <strong>Du kan köra igen om ${formatDurationHMS(waitMs)}</strong> (kl ${hhmm(waitTargetMs)}).<br>
+              ${reducedDailyCount >= 3
+                ? '🔒 9h reducerad dygnsvila ej tillåten (kvoten 3/3 förbrukad) · '
+                : `Kvar till 9h reducerad: <strong>${formatDurationHMS(left9)}</strong> · `}Kvar till 11h ordinarie: <strong>${formatDurationHMS(left11)}</strong>.
+            </div>
+          `;
+        }
+      }
+
       let nextAllowedStartText = '';
       let warningsHtml = '';
 
       if (reducedDailyCount >= 3) {
         warningsHtml += `
           <div style="background:#fee2e2; color:#991b1b; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #fca5a5; font-size:13px; line-height:1.4;">
-            <strong>⚠️ VIKTIGT (Kör- och vilotidslagen):</strong> Du har förbrukat <strong>3 reducerade dygnsvilor</strong> (9-11h) sedan sista veckovilan. 
+            <strong>⚠️ VIKTIGT (Kör- och vilotidslagen):</strong> Du har förbrukat <strong>3 reducerade dygnsvilor</strong> (9-11h) sedan sista veckovilan.
             Nästa dygnsvila <strong>MÅSTE vara en ordinarie dygnsvila på minst 11 timmar</strong>.
           </div>
         `;
       } else {
         warningsHtml += `
           <div style="background:#f0fdf4; color:#166534; padding:8px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #bbf7d0; font-size:13px;">
-            ✅ Reducerade dygnsvilor förbrukade: <strong>${reducedDailyCount} av 3</strong> tillåtna. 
+            ✅ Reducerade dygnsvilor förbrukade: <strong>${reducedDailyCount} av 3</strong> tillåtna.
             (${3 - reducedDailyCount} st kvar innan krav på ordinarie 11h vila).
           </div>
         `;
@@ -2608,7 +3208,7 @@
       if (lastWeeklyRestType === 'reduced') {
         weeklyRestAnalysisHtml += `
           <div style="background:#fef3c7; color:#92400e; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #fcd34d; font-size:13px; line-height:1.4;">
-            <strong>⚖️ Krav på nästa veckovila:</strong> Eftersom din senaste veckovila var <strong>reducerad (24h–45h)</strong>, 
+            <strong>⚖️ Krav på nästa veckovila:</strong> Eftersom din senaste veckovila var <strong>reducerad (24h–45h)</strong>,
             kräver reglerna att nästa veckovila är en <strong>ordinarie veckovila på minst 45 timmar</strong>.
           </div>
         `;
@@ -2620,17 +3220,17 @@
         `;
       }
 
-      if (lastWeeklyRestEndTime) {
+      if (lastWeeklyRestEndTime && ongoingRestHours < 24) {
         const latestWeeklyDeadline = new Date(lastWeeklyRestEndTime.getTime() + 144 * 60 * 60 * 1000);
-        const formatDeadline = (d) => d.toLocaleDateString('sv-SE', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' kl ' + d.toTimeString().slice(0, 5);
+        const isPassed = latestWeeklyDeadline.getTime() < nowMs;
         weeklyRestAnalysisHtml += `
-          <div style="background:#e0f2fe; color:#0369a1; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #bae6fd; font-size:13px; line-height:1.4;">
-            <strong>⏳ Senaste tidpunkt för veckovila:</strong> Enligt 6-dygnsregeln (max 144h mellan veckovilor) måste nästa veckovila påbörjas senast <strong>${formatDeadline(latestWeeklyDeadline)}</strong>.
+          <div style="background:${isPassed ? '#fee2e2' : '#e0f2fe'}; color:${isPassed ? '#991b1b' : '#0369a1'}; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid ${isPassed ? '#fca5a5' : '#bae6fd'}; font-size:13px; line-height:1.4;">
+            <strong>⏳ Senaste tidpunkt för veckovila:</strong> Enligt 6-dygnsregeln (max 144h mellan veckovilor) måste nästa veckovila påbörjas senast <strong>${formatTime(latestWeeklyDeadline)}</strong>${isPassed ? ' <strong>(PASSERAD!)</strong>' : ''}.
           </div>
         `;
       }
 
-      if (lastReducedWeekly) {
+      if (lastReducedWeekly && lastReducedWeekly.deadline.getTime() >= nowMs) {
         const deadStr = lastReducedWeekly.deadline.toLocaleDateString('sv-SE', { weekday: 'short', month: 'numeric', day: 'numeric' });
         warningsHtml += `
           <div style="background:#fef3c7; color:#92400e; padding:10px 12px; border-radius:8px; margin-bottom:10px; border:1px solid #fcd34d; font-size:13px; line-height:1.4;">
@@ -2640,51 +3240,54 @@
         `;
       }
 
-      if (lastEntry.date && lastEntry.endTime && lastEntry.startTime) {
-        const start = new Date(`${lastEntry.date}T${lastEntry.startTime}`);
-        let lastEnd = new Date(`${lastEntry.date}T${lastEntry.endTime}`);
-        if (lastEnd < start) {
-          lastEnd.setDate(lastEnd.getDate() + 1);
-        }
-        
+      if (lastShift) {
+        const lastEnd = lastShift.endDt;
         const earl11 = new Date(lastEnd.getTime() + 11 * 60 * 60 * 1000);
         const earl9 = new Date(lastEnd.getTime() + 9 * 60 * 60 * 1000);
         const earl45 = new Date(lastEnd.getTime() + 45 * 60 * 60 * 1000);
         const earl24 = new Date(lastEnd.getTime() + 24 * 60 * 60 * 1000);
-
-        const formatTime = (d) => d.toLocaleDateString('sv-SE', { weekday: 'short', month: 'numeric', day: 'numeric' }) + ' kl ' + d.toTimeString().slice(0, 5);
+        const fmtEta = (targetMs) => nowMs >= targetMs ? '✅' : `⏳ om ${formatDurationHMS(targetMs - nowMs)}`;
 
         nextAllowedStartText = `
-          <p style="margin-top:0; margin-bottom:6px;"><strong>🌙 Tidigaste start efter senaste passet (${lastEntry.date}):</strong></p>
+          <p style="margin-top:0; margin-bottom:6px;"><strong>🌙 Tidigaste start efter senaste passet (${lastShift.raw.date}):</strong></p>
           <ul style="padding-left: 20px; margin-bottom: 12px;">
-            <li><strong>Ordinarie Dygnsvila (11h):</strong> Tidigast <strong>${formatTime(earl11)}</strong>.</li>
-            <li><strong>Reducerad Dygnsvila (9h):</strong> Tidigast <strong>${formatTime(earl9)}</strong> ${reducedDailyCount >= 3 ? '<span style="color:#dc2626; font-weight:bold;">(Ej tillåtet - kvoten 3/3 förbrukad!)</span>' : ''}</li>
+            <li><strong>Ordinarie Dygnsvila (11h):</strong> Tidigast <strong>${formatTime(earl11)}</strong> ${fmtEta(earl11.getTime())}.</li>
+            <li><strong>Reducerad Dygnsvila (9h):</strong> Tidigast <strong>${formatTime(earl9)}</strong> ${reducedDailyCount >= 3 ? '<span style="color:#dc2626; font-weight:bold;">(Ej tillåtet - kvoten 3/3 förbrukad!)</span>' : fmtEta(earl9.getTime())}.</li>
           </ul>
           <p style="margin-top:0; margin-bottom:6px;"><strong>🎈 Veckovila / Helgvila:</strong></p>
           <ul style="padding-left: 20px; margin-bottom: 12px;">
-            <li><strong>Ordinarie Helgvila (45h):</strong> Tidigast <strong>${formatTime(earl45)}</strong>.</li>
-            <li><strong>Reducerad Helgvila (24h):</strong> Tidigast <strong>${formatTime(earl24)}</strong> (kräver kompensationsvila).</li>
+            <li><strong>Ordinarie Helgvila (45h):</strong> Tidigast <strong>${formatTime(earl45)}</strong> ${fmtEta(earl45.getTime())}.</li>
+            <li><strong>Reducerad Helgvila (24h):</strong> Tidigast <strong>${formatTime(earl24)}</strong> ${fmtEta(earl24.getTime())} (kräver kompensationsvila).</li>
           </ul>
         `;
       }
 
-      const now = new Date();
+      // Exakt innevarande kalendervecka (mån 00:00 -> nästa mån 00:00 i lokal tid)
       const startOfWeek = new Date(now);
       const day = startOfWeek.getDay() || 7;
       startOfWeek.setHours(0, 0, 0, 0);
       startOfWeek.setDate(startOfWeek.getDate() - day + 1);
+      const endOfWeek = new Date(startOfWeek);
+      endOfWeek.setDate(endOfWeek.getDate() + 7);
 
       let weeklyWorkedMins = 0;
-      sorted.forEach(e => {
-        if (!e.date) return;
-        const eDate = new Date(e.date);
-        if (eDate >= startOfWeek) {
-          weeklyWorkedMins += ((parseFloat(e.hours) || 0) * 60);
+      parsed.forEach(p => {
+        const eDate = new Date(`${p.raw.date}T00:00:00`);
+        if (eDate >= startOfWeek && eDate < endOfWeek) {
+          weeklyWorkedMins += ((parseFloat(p.raw.hours) || 0) * 60);
         }
       });
+      if (activeShift && activeShift.startTime && activeShift.startTime >= startOfWeek.getTime() && activeShift.startTime < endOfWeek.getTime()) {
+        const activeWorkedMs = typeof getWorkedMs === 'function'
+          ? getWorkedMs(activeShift, nowMs)
+          : Math.max(0, nowMs - activeShift.startTime - (activeShift.breakTimeMs || 0));
+        weeklyWorkedMins += (activeWorkedMs / 60000);
+      }
       const weeklyHours = (weeklyWorkedMins / 60).toFixed(2);
+      const updatedStr = now.toTimeString().slice(0, 8);
 
       output.innerHTML = `
+        ${liveStatusHtml}
         ${warningsHtml}
         ${weeklyRestAnalysisHtml}
         ${nextAllowedStartText}
@@ -2692,6 +3295,7 @@
         <ul style="padding-left: 20px; margin: 0;">
           <li><strong>Arbetad tid:</strong> <strong>${weeklyHours} h</strong> (Absolut max 60h/vecko-tak).</li>
         </ul>
+        <div style="font-size:11px; color:var(--text-muted); margin-top:8px; text-align:right;">Uppdaterad automatiskt kl ${updatedStr}</div>
       `;
     }
 
@@ -3639,6 +4243,7 @@
     document.addEventListener('visibilitychange', async () => {
       if (!document.hidden) {
         updateTimerUI();
+        calculateRequiredRest();
         const shift = getActiveShift();
         if (shift && (shift.status === 'working' || shift.status === 'break')) {
           await requestWakeLock();
